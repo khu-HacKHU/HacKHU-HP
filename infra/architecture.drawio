@@ -21,7 +21,7 @@
           <mxGeometry x="45" y="540" width="360" height="178" as="geometry" />
         </mxCell>
         <mxCell id="client" value="Client" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#232F3D;strokeColor=none;dashed=0;html=1;fontSize=11;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.user;fontFamily=Arial;labelPosition=center;verticalLabelPosition=bottom;align=center;verticalAlign=top;spacingRight=0;spacing=0;spacingTop=4;spacingBottom=0;spacingLeft=0;labelBackgroundColor=none;" vertex="1" parent="1">
-          <mxGeometry x="176" y="10" width="48" height="48" as="geometry" />
+          <mxGeometry x="176" y="136" width="48" height="48" as="geometry" />
         </mxCell>
         <mxCell id="igw" value="Internet Gateway" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#8C4FFF;strokeColor=none;dashed=0;html=1;fontSize=11;fontStyle=0;aspect=fixed;pointerEvents=1;shape=mxgraph.aws4.internet_gateway;fontFamily=Arial;labelPosition=center;verticalLabelPosition=bottom;align=center;verticalAlign=top;spacingRight=0;spacing=0;spacingTop=4;spacingBottom=0;spacingLeft=0;labelBackgroundColor=none;" vertex="1" parent="1">
           <mxGeometry x="346" y="398" width="48" height="48" as="geometry" />
