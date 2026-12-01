@@ -24,3 +24,7 @@ infra/
 ```
 
 모듈은 두지 않는다. 같은 구성을 두 번 쓰는 곳이 생기면 그때 뺀다.
+
+![운영 환경 구성](architecture.png)
+
+그림을 고치면 `architecture.drawio`에서 PNG를 다시 뽑는다: `draw.io -x -f png -s 2 -o infra/architecture.png infra/architecture.drawio`
