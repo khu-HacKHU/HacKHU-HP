@@ -86,7 +86,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="cdn-server" value="VPC origin" edge="1" parent="1" source="cdn" target="server" style="rounded=0;html=1;strokeWidth=1;strokeColor=#232F3E;fontColor=#232F3E;fontFamily=Arial;fontSize=10;labelBackgroundColor=none;endArrow=block;dashed=0;edgeStyle=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;exitDy=22;">
+        <mxCell id="cdn-server" value="" edge="1" parent="1" source="cdn" target="server" style="rounded=0;html=1;strokeWidth=1;strokeColor=#232F3E;fontColor=#232F3E;fontFamily=Arial;fontSize=10;labelBackgroundColor=none;endArrow=block;dashed=0;edgeStyle=none;exitX=0.5;exitY=1;entryX=0.5;entryY=0;exitPerimeter=0;entryPerimeter=0;sourcePerimeterSpacing=0;targetPerimeterSpacing=0;exitDy=22;">
           <mxGeometry relative="1" as="geometry" x="0.079">
             <mxPoint x="34" y="0" as="offset" />
           </mxGeometry>
