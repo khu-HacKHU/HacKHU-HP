@@ -4,5 +4,3 @@
 
 # PEM 공개 키 전체. 개인 키를 넣지 않는다.
 gallery_cdn_public_key = ""
-
-# origin_secret_header는 여기에 적지 않는다. TF_VAR_origin_secret_header 환경 변수로 넘긴다.

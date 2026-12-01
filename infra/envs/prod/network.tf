@@ -47,10 +47,6 @@ resource "aws_default_security_group" "main" {
   tags = { Name = "hackhu-hp-default-locked" }
 }
 
-data "aws_ec2_managed_prefix_list" "cloudfront" {
-  name = "com.amazonaws.global.cloudfront.origin-facing"
-}
-
 resource "aws_security_group" "app" {
   name        = "hackhu-hp-app"
   description = "App instance. Inbound only from CloudFront, no SSH"
@@ -59,14 +55,15 @@ resource "aws_security_group" "app" {
   tags = { Name = "hackhu-hp-app" }
 }
 
-# CloudFront를 건너뛴 직접 요청을 막는다. 22번은 열지 않고 SSM으로 접속한다. (DEPLOYMENT.md 3-3, 3-5)
+# 우리 계정의 CloudFront VPC origin만 앱 포트에 닿게 한다. 접두사 목록과 달리 남의 배포는 통과하지 못해 비밀 헤더가 필요 없다.
+# 22번은 열지 않고 SSM으로 접속한다. (DEPLOYMENT.md 3-3, 3-5, 9-2)
 resource "aws_vpc_security_group_ingress_rule" "app_from_cloudfront" {
-  security_group_id = aws_security_group.app.id
-  description       = "App port from CloudFront origin-facing servers"
-  ip_protocol       = "tcp"
-  from_port         = local.app_port
-  to_port           = local.app_port
-  prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
+  security_group_id            = aws_security_group.app.id
+  description                  = "App port from CloudFront VPC origin"
+  ip_protocol                  = "tcp"
+  from_port                    = local.app_port
+  to_port                      = local.app_port
+  referenced_security_group_id = data.aws_security_group.cloudfront_vpc_origin.id
 }
 
 # ECR, Secrets Manager, CloudWatch Logs, SSM 엔드포인트는 고정 대역이 없어 443만 연다.

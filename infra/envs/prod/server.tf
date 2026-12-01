@@ -8,7 +8,7 @@ resource "aws_instance" "app" {
   subnet_id                   = aws_subnet.public.id
   vpc_security_group_ids      = [aws_security_group.app.id]
   iam_instance_profile        = aws_iam_instance_profile.app.name
-  associate_public_ip_address = true # 탄력적 IP가 붙기 전 첫 부팅의 패키지 설치에 필요하다
+  associate_public_ip_address = true # NAT Gateway 없이 ECR, Secrets Manager, CloudWatch, SSM으로 나가는 길이다 (DEPLOYMENT.md 3-1)
   user_data                   = file("${path.module}/user_data.sh")
   monitoring                  = false
   ebs_optimized               = true
@@ -35,14 +35,6 @@ resource "aws_instance" "app" {
   lifecycle {
     ignore_changes = [ami, user_data]
   }
-}
-
-# 인스턴스 종류를 바꿔 멈췄다 켜도 CloudFront 원본 주소가 바뀌지 않게 고정한다. (DEPLOYMENT.md 3-7)
-resource "aws_eip" "app" {
-  domain   = "vpc"
-  instance = aws_instance.app.id
-
-  tags = { Name = "hackhu-hp-app" }
 }
 
 # 인스턴스를 다시 만들어도 DB 데이터가 남게 루트와 따로 둔다. (DEPLOYMENT.md 3절)

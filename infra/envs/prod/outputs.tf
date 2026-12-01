@@ -6,9 +6,11 @@ output "public_subnet_id" {
   value = aws_subnet.public.id
 }
 
-# 앱의 TRUSTED_PROXY_CIDRS에 넣는다. (DEPLOYMENT.md 4절)
-output "public_subnet_cidr" {
-  value = aws_subnet.public.cidr_block
+# 앱의 TRUSTED_PROXY_CIDRS. 앱이 보는 연결 상대 주소가 문서에 없어 대역을 좁히지 않는다.
+# VPC origin일 때만 안전하다. 앱 포트에 닿는 것이 서비스 관리 보안 그룹을 통과한 우리 CloudFront뿐이라서다.
+# 접두사 목록으로 돌아가면 남의 배포도 들어오므로 이 값을 다시 정한다. (DEPLOYMENT.md 4-2)
+output "trusted_proxy_cidrs" {
+  value = "0.0.0.0/0"
 }
 
 output "app_security_group_id" {
@@ -49,10 +51,6 @@ output "frontend_origin" {
 output "gallery_cdn_key_pair_id" {
   description = "GALLERY_CDN_KEY_PAIR_ID"
   value       = aws_cloudfront_public_key.gallery.id
-}
-
-output "origin_secret_header_name" {
-  value = local.origin_secret_header_name
 }
 
 output "log_groups" {

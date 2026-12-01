@@ -1,8 +1,34 @@
 # 도메인을 사기 전이라 CloudFront 기본 주소를 쓴다. 사면 같은 배포에 붙인다. (DEPLOYMENT.md 1-3)
 locals {
   frontend_origin = "https://${aws_cloudfront_distribution.main.domain_name}"
-  # 앱의 비밀 헤더 필터가 이 이름을 본다. (DEPLOYMENT.md 3-3)
-  origin_secret_header_name = "X-Origin-Verify"
+}
+
+# CloudFront에서 서버까지가 공중망을 지나지 않게 VPC 안으로 전달한다. 평문은 그대로다. (DEPLOYMENT.md 9-1, 9-2)
+resource "aws_cloudfront_vpc_origin" "app" {
+  vpc_origin_endpoint_config {
+    name                   = "hackhu-hp-app"
+    arn                    = aws_instance.app.arn
+    http_port              = local.app_port
+    https_port             = 443
+    origin_protocol_policy = "http-only"
+
+    origin_ssl_protocols {
+      items    = ["TLSv1.2"]
+      quantity = 1
+    }
+  }
+}
+
+# VPC origin을 만들면 AWS가 이 그룹을 만든다. 그래서 VPC origin 뒤에 읽는다.
+data "aws_security_group" "cloudfront_vpc_origin" {
+  vpc_id = aws_vpc.main.id
+
+  filter {
+    name   = "group-name"
+    values = ["CloudFront-VPCOrigins-Service-SG*"]
+  }
+
+  depends_on = [aws_cloudfront_vpc_origin.app]
 }
 
 resource "aws_cloudfront_origin_access_control" "s3" {
@@ -93,21 +119,13 @@ resource "aws_cloudfront_distribution" "main" {
     origin_access_control_id = aws_cloudfront_origin_access_control.s3.id
   }
 
-  # 인스턴스에 인증서가 없어 HTTP로 붙는다. 승격 전에 VPC origin으로 바꾼다. (DEPLOYMENT.md 3-3, 9-1)
+  # EC2 VPC origin은 인스턴스의 사설 DNS 이름을 원본 주소로 쓴다. 사설 IP는 멈췄다 켜도 바뀌지 않는다.
   origin {
     origin_id   = "app"
-    domain_name = aws_eip.app.public_dns
+    domain_name = aws_instance.app.private_dns
 
-    custom_origin_config {
-      http_port              = 8080
-      https_port             = 443
-      origin_protocol_policy = "http-only"
-      origin_ssl_protocols   = ["TLSv1.2"]
-    }
-
-    custom_header {
-      name  = local.origin_secret_header_name
-      value = var.origin_secret_header
+    vpc_origin_config {
+      vpc_origin_id = aws_cloudfront_vpc_origin.app.id
     }
   }
 

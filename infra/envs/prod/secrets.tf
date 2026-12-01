@@ -6,7 +6,6 @@ locals {
     POSTGRES_PASSWORD       = "hackhu-hp/postgres-password"
     JWT_SECRET              = "hackhu-hp/jwt-secret"
     GALLERY_CDN_PRIVATE_KEY = "hackhu-hp/gallery-cdn-private-key"
-    ORIGIN_SECRET_HEADER    = "hackhu-hp/origin-secret-header"
     # 활성 관리자가 없을 때 서버가 시작하려면 필요하다. (application.yml app.initial-admin)
     INITIAL_ADMIN_PASSWORD = "hackhu-hp/initial-admin-password"
   }
