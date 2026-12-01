@@ -54,6 +54,18 @@ test('/about 주소로 들어오면 동아리 소개 화면이 보인다', async
   window.history.pushState({}, '', '/about')
   render(<App />)
   expect(
-    await screen.findByRole('heading', { name: 'HacKHU 소개' }),
+    await screen.findByRole('heading', { name: '경희대학교 정보보안 동아리' }),
+  ).toBeDefined()
+})
+
+test('첫 화면에 메인 화면이 보인다', async () => {
+  stubFetch()
+  window.history.pushState({}, '', '/')
+  render(<App />)
+  // 워드마크는 그림처럼 쓰므로 화면 읽기 프로그램에 들려주는 글로 찾는다.
+  expect(
+    await screen.findByRole('heading', {
+      name: '경희대학교 최초의 정보보안 동아리 HacKHU',
+    }),
   ).toBeDefined()
 })
