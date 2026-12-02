@@ -13,7 +13,8 @@ import { AuthProvider } from './components/AuthProvider'
 import { LoginPage } from './features/auth/LoginPage'
 import { SignupPage } from './features/auth/SignupPage'
 import { GalleryPage } from './features/gallery/GalleryPage'
-import { ClubIntroPage } from './features/home/ClubIntroPage'
+import { AboutPage } from './features/home/AboutPage'
+import { HomePage } from './features/home/HomePage'
 import './styles/tokens.css'
 
 function App() {
@@ -25,14 +26,9 @@ function App() {
         {/* 헤더의 "본문으로 건너뛰기"가 여기로 온다 (디자인 시스템 8절). */}
         <main id="main">
           <Routes>
-            {/*
-             * 메인 화면은 아직 없다 (#160). 그때까지 첫 화면은 갤러리다.
-             * 헤더 메뉴는 /gallery를 가리키므로 두 경로 모두 갤러리를 띄운다.
-             * 메인 화면이 들어오면 "/"만 그쪽으로 바꾸면 된다.
-             */}
-            <Route path="/" element={<GalleryPage />} />
+            <Route path="/" element={<HomePage />} />
             <Route path="/gallery" element={<GalleryPage />} />
-            <Route path="/about" element={<ClubIntroPage />} />
+            <Route path="/about" element={<AboutPage />} />
 
             <Route
               path="/notice"
