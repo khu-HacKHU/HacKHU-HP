@@ -10,4 +10,6 @@ RUN groupadd -r app && useradd -r -g app app
 COPY --from=build /src/build/libs/*.jar /app/app.jar
 USER app
 EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+  CMD curl -fs -o /dev/null http://127.0.0.1:8080/actuator/health || exit 1
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
