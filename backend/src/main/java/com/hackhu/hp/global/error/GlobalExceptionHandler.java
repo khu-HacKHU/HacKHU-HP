@@ -29,7 +29,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     ResponseEntity<ErrorResponse> handleBusiness(BusinessException e) {
-        return respond(e.getErrorCode());
+        ErrorCode code = e.getErrorCode();
+        return ResponseEntity.status(code.status()).body(ErrorResponse.of(code, e.getErrors()));
     }
 
     // 요청 횟수 제한. 프론트엔드가 Retry-After의 초만큼 기다리라고 안내한다 (auth 4-2-1).
