@@ -8,7 +8,7 @@
 # 취약점 알림에서 생성되는 긴급 패치는 그대로 즉시 올라온다.
 #
 # TODO: 스택이 정해지면 ecosystem을 추가한다.
-#   infra → terraform (/infra), docker (Dockerfile 위치)
+#   infra → terraform (/infra)
 version: 2
 updates:
   # Spring Boot BOM이 대부분의 버전을 관리하므로 Boot 자체와 BOM 밖 라이브러리 위주로 올라온다.
@@ -29,8 +29,22 @@ updates:
       backend-minor:
         update-types: [minor, patch]
 
-  # 로컬 개발용 PostgreSQL 이미지
+  # 로컬 개발용과 운영 서버의 PostgreSQL 이미지
   - package-ecosystem: docker-compose
+    directories: [/backend, /infra/deploy]
+    schedule:
+      interval: monthly
+      timezone: Asia/Seoul
+    target-branch: develop
+    # 워크플로는 Dependabot PR의 레이블을 바꿀 수 없어 미리 붙인다 (CONTRIBUTING.md 5절)
+    labels: [chore, dependencies]
+    commit-message:
+      prefix: chore
+    cooldown:
+      default-days: 7
+
+  # 백엔드 운영 이미지의 베이스 이미지. 다이제스트로 고정해 두어 바뀌면 PR로 올라온다
+  - package-ecosystem: docker
     directory: /backend
     schedule:
       interval: monthly
