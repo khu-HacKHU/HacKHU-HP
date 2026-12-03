@@ -12,13 +12,19 @@ AWS 인프라 Terraform. S3부터 PM과 PL이 기본 구성을 작성하고, 지
 - `terraform.tfvars`, `*.tfstate`는 커밋하지 않는다 (`.gitignore`로 막혀 있다). 변수 예시는 `terraform.tfvars.example`에 값 없이 둔다.
 - PR에서 CI가 `terraform fmt -check`와 `validate`를 돌리고, Checkov가 설정 취약점을 Code scanning에 보고한다.
 
-## 구조 (예정)
+## 구조
+
+환경은 하나다. 스테이징을 따로 두지 않고 이 환경을 운영으로 승격한다. ([docs/spec/DEPLOYMENT.md](../docs/spec/DEPLOYMENT.md) 2절)
 
 ```
 infra/
-  bootstrap/      상태 버킷, GitHub OIDC, Terraform 역할. PM이 로컬에서 한 번 적용
-  modules/        재사용 모듈
+  bootstrap/      상태 버킷, GitHub OIDC 역할, 권한 경계. PM이 로컬에서 적용
   envs/
-    staging/
-    prod/
+    prod/         홈페이지 리소스 전부
 ```
+
+모듈은 두지 않는다. 같은 구성을 두 번 쓰는 곳이 생기면 그때 뺀다.
+
+![운영 환경 구성](architecture.png)
+
+그림을 고치면 `architecture.drawio`에서 PNG를 다시 뽑는다: `draw.io -x -f png -s 2 -o infra/architecture.png infra/architecture.drawio`
