@@ -27,8 +27,9 @@ public final class AuthRateLimits {
     /**
      * 비밀번호 변경과 탈퇴: 사용자 ID로 5분에 지금 비밀번호가 틀린 시도 10회. 두 API가 같은 카운터를 함께 센다.
      *
-     * <p>두 API는 #49에서 만든다. 지금 비밀번호를 검증하기 전에 {@link RateLimiter#tryAcquire}로 한 번을 잡고, 비밀번호가 맞으면
-     * {@link RateLimiter#release}로 돌려준다. 로그인이 같은 방식으로 실패만 센다 ({@code LoginService}).
+     * <p>두 API가 {@code CurrentPasswordConfirmer}로 센다. 지금 비밀번호를 검증하기 전에 {@link
+     * RateLimiter#tryAcquire}로 한 번을 잡고, 비밀번호가 맞으면 {@link RateLimiter#release}로 돌려준다. 로그인이 같은 방식으로
+     * 실패만 센다 ({@code LoginService}).
      */
     public static final RateLimitRule PASSWORD_CONFIRM_FAILURES_PER_USER =
             new RateLimitRule("password-confirm-user", 10, Duration.ofMinutes(5));

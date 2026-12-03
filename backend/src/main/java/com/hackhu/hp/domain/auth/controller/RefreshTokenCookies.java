@@ -13,20 +13,22 @@ import org.springframework.http.ResponseCookie;
  *   <li>{@code Path=/api/v1/auth}: 인증 API에만 실리고 다른 API 요청에는 실리지 않는다.
  *   <li>{@code Domain}을 두지 않는다. API 호스트에만 실리고 같은 등록 도메인의 다른 서브도메인에는 실리지 않는다.
  * </ul>
+ *
+ * <p>로그인, refresh, 로그아웃과 내 정보 API(비밀번호 변경, 탈퇴)가 같이 쓴다. 같은 이름과 경로로 내야 브라우저가 같은 쿠키로 본다.
  */
-final class RefreshTokenCookies {
+public final class RefreshTokenCookies {
 
-    static final String NAME = "refresh_token";
+    public static final String NAME = "refresh_token";
     static final String PATH = "/api/v1/auth";
 
     private RefreshTokenCookies() {}
 
-    static String issue(NewRefreshToken token) {
+    public static String issue(NewRefreshToken token) {
         return builder(token.value(), token.maxAge()).toString();
     }
 
     /** 같은 이름과 경로로 {@code Max-Age=0}을 보내 지운다. */
-    static String clear() {
+    public static String clear() {
         return builder("", Duration.ZERO).toString();
     }
 

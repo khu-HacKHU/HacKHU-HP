@@ -12,7 +12,6 @@ import com.hackhu.hp.domain.user.repository.UserRepository;
 import com.hackhu.hp.global.error.BusinessException;
 import com.hackhu.hp.global.error.TooManyRequestsException;
 import com.hackhu.hp.global.security.RateLimiter;
-import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.Base64;
@@ -36,9 +35,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Slf4j
 @Service
 public class LoginService {
-
-    // bcrypt는 비밀번호의 앞 72바이트만 쓴다. 넘으면 Spring Security가 예외를 던진다.
-    private static final int MAX_BCRYPT_PASSWORD_BYTES = 72;
 
     private final UserRepository userRepository;
     private final LoginSessionRepository loginSessionRepository;
@@ -94,7 +90,7 @@ public class LoginService {
 
         Optional<User> user = userRepository.findByEmail(email);
         String verifiedHash = user.map(User::getPasswordHash).orElse(dummyHash);
-        boolean matches = passwordMatches(password, verifiedHash);
+        boolean matches = PasswordMatching.matches(passwordEncoder, password, verifiedHash);
 
         Optional<IssuedTokens> issued =
                 user.isPresent() && matches
@@ -148,17 +144,6 @@ public class LoginService {
                 .ifPresent(sessionId ->
                         loginSessionRepository.revoke(
                                 sessionId, SessionRevokeReason.LOGOUT, clock.instant()));
-    }
-
-    // 72바이트가 넘는 비밀번호는 가입 규칙상 저장될 수 없으므로 틀린 것으로 본다.
-    // 응답 시간을 맞추려고 bcrypt 계산은 그대로 한다.
-    private boolean passwordMatches(String rawPassword, String hash) {
-        if (rawPassword.getBytes(StandardCharsets.UTF_8).length > MAX_BCRYPT_PASSWORD_BYTES) {
-            // 빈 문자열은 bcrypt 계산 없이 false가 될 수 있어 아무 값이나 넣는다.
-            passwordEncoder.matches("timing-placeholder", hash);
-            return false;
-        }
-        return passwordEncoder.matches(rawPassword, hash);
     }
 
     private static void checkLimit(RateLimiter.Decision decision, String clientIp) {
