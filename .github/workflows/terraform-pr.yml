@@ -1,0 +1,31 @@
+name: Terraform PR
+
+# infra/envs/prod를 바꾸는 PR에 plan 결과를 남긴다. (DEPLOYMENT.md 5-1)
+#
+# plan 역할은 develop에 있는 terraform-plan.yml의 잡만 받는다. ./ 경로로 부르면 PR 브랜치의 파일이 돌아서 역할을 받지 못한다.
+# infra/bootstrap은 PM이 로컬에서 적용하고 그때 plan도 본다. 그래서 여기 대상이 아니다.
+
+on:
+  pull_request:
+    branches: [develop]
+    paths: ['infra/envs/prod/**']
+
+permissions:
+  contents: read
+
+# plan은 상태를 잠그지 않아서 끊어도 남는 것이 없다.
+concurrency:
+  group: terraform-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    # 포크 PR에는 OIDC 토큰이 없다.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    uses: khu-HacKHU/HacKHU-HP/.github/workflows/terraform-plan.yml@develop
+    permissions:
+      contents: read
+      id-token: write
+      pull-requests: write
+    secrets:
+      AWS_TERRAFORM_PLAN_ROLE_ARN: ${{ secrets.AWS_TERRAFORM_PLAN_ROLE_ARN }}

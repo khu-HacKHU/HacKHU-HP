@@ -11,6 +11,7 @@ AWS 인프라 Terraform. S3부터 PM과 PL이 기본 구성을 작성하고, 지
 - IAM은 최소 권한. 예산 알림을 설정한다.
 - `terraform.tfvars`, `*.tfstate`는 커밋하지 않는다 (`.gitignore`로 막혀 있다). 변수 예시는 `terraform.tfvars.example`에 값 없이 둔다.
 - PR에서 CI가 `terraform fmt -check`와 `validate`를 돌리고, Checkov가 설정 취약점을 Code scanning에 보고한다.
+- `infra/envs/prod`를 바꾸는 PR에는 `terraform-pr.yml`이 plan에서 바뀌는 리소스 주소와 개수를 댓글로 남긴다. `develop`에 머지되면 `terraform-apply.yml`이 적용한다. `infra/bootstrap`은 PM이 로컬에서 적용한다.
 
 ## 구조
 
