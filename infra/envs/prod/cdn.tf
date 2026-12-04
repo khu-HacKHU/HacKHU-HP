@@ -38,9 +38,10 @@ resource "aws_cloudfront_origin_access_control" "s3" {
   signing_protocol                  = "sigv4"
 }
 
+# 갤러리 서명 URL을 검증할 공개 키(PEM). 워크플로가 읽도록 레포에 둔다. 개인 키는 PM이 만들어 Secrets Manager에만 둔다.
 resource "aws_cloudfront_public_key" "gallery" {
   name        = "hackhu-hp-gallery"
-  encoded_key = var.gallery_cdn_public_key
+  encoded_key = file("${path.module}/gallery-cdn-public-key.pub")
 }
 
 resource "aws_cloudfront_key_group" "gallery" {
