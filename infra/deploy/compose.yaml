@@ -1,0 +1,50 @@
+# 운영 서버의 앱과 DB. 배포 워크플로가 deploy.sh와 함께 /opt/hackhu-hp로 보낸다. (DEPLOYMENT.md 3-5)
+# 값은 deploy.sh가 쓴 .env(설정), app.env와 db.env(시크릿, root 600)에서 온다.
+name: hackhu-hp
+
+services:
+  app:
+    image: ${APP_IMAGE:?}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # CloudFront VPC origin이 인스턴스 사설 IP의 8080으로 온다.
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DATABASE_URL: jdbc:postgresql://db:5432/hackhu
+      DATABASE_USERNAME: hackhu
+      AWS_REGION: ap-northeast-2
+      S3_BUCKET: ${S3_BUCKET:?}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:?}
+      GALLERY_CDN_BASE_URL: ${FRONTEND_ORIGIN:?}
+      GALLERY_CDN_KEY_PAIR_ID: ${GALLERY_CDN_KEY_PAIR_ID:?}
+      # 8080에 닿는 것이 우리 CloudFront뿐이라 대역을 좁히지 않는다. (DEPLOYMENT.md 4-2, #167)
+      TRUSTED_PROXY_CIDRS: 0.0.0.0/0
+      TRUSTED_PROXY_HOPS: "1"
+    env_file: app.env
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ap-northeast-2
+        awslogs-group: /hackhu-hp/app
+
+  db:
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    restart: unless-stopped
+    # 포트를 호스트에 내보내지 않는다. (DEPLOYMENT.md 3-1)
+    env_file: db.env
+    volumes:
+      - /var/lib/hackhu-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ap-northeast-2
+        awslogs-group: /hackhu-hp/db
