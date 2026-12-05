@@ -52,6 +52,34 @@ public interface LoginSessionRepository extends JpaRepository<LoginSession, UUID
             @Param("now") Instant now);
 
     /**
+     * 한 사용자의 살아 있는 세션을 모두 폐기한다. 이미 폐기된 세션은 건드리지 않는다. 비밀번호 변경(#49)과 임시 비밀번호 발급(#51)이 쓴다.
+     *
+     * <p>{@code users} 행을 바꾼 트랜잭션 안에서 부른다. 그래야 같은 행을 잠그고 세션을 만드는 로그인과 차례로 처리된다 (5-2-1).
+     *
+     * @return 폐기한 세션 수
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(
+            """
+            update LoginSession s set s.revokedAt = :now, s.revokeReason = :reason
+            where s.userId = :userId and s.revokedAt is null
+            """)
+    int revokeAllOfUser(
+            @Param("userId") long userId,
+            @Param("reason") SessionRevokeReason reason,
+            @Param("now") Instant now);
+
+    /**
+     * 한 사용자의 세션을 모두 지운다. 그 세션의 refresh 토큰은 CASCADE로 함께 지워진다. 탈퇴(#49)가 {@code users} 행을 익명화한 트랜잭션
+     * 안에서 부른다 (3-2-DESIGN-DB-SCHEMA.md).
+     *
+     * @return 지운 세션 수
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("delete from LoginSession s where s.userId = :userId")
+    int deleteAllOfUser(@Param("userId") long userId);
+
+    /**
      * 만료되었거나 폐기된 지 {@code cutoff}보다 오래된 세션을 지운다. 그 세션의 refresh 토큰은 CASCADE로 함께 지워진다 (3-2-7).
      *
      * @return 지운 세션 수

@@ -4,7 +4,7 @@
 
 본 문서는 인증권한 백엔드의 구성 요소와 의존 방향을 정한다.
 
-지금은 다른 기능이 현재 사용자와 역할을 확인하는 방법(3-1-1), 회원과 가입(3-1-2), 로그인과 토큰(3-1-3), 요청 횟수 제한(3-1-4), 다른 기능에 주는 회원 조회(3-1-5), 회원 목록과 가입 승인(3-1-6)을 정했다.
+지금은 다른 기능이 현재 사용자와 역할을 확인하는 방법(3-1-1), 회원과 가입(3-1-2), 로그인과 토큰(3-1-3), 요청 횟수 제한(3-1-4), 다른 기능에 주는 회원 조회(3-1-5), 회원 목록과 가입 승인(3-1-6), 역할 변경과 마지막 관리자 잠금(3-1-7), 내 정보와 비밀번호 변경, 탈퇴(3-1-8)를 정했다.
 
 <br>
 
@@ -180,7 +180,7 @@ boolean member = user != null && user.hasRoleAtLeast(Role.MEMBER);
 | `LoginFailureMonitor` | `domain/auth/service` | 한 계정에 1시간 50회 넘는 로그인 실패를 경고 로그로 남김 |
 | `LoginSessionCleanup` | `domain/auth/service` | 매일 04:30(UTC)에 끝난 지 하루가 지난 세션을 지움 (3-2-7) |
 | `LoginSession`, `RefreshToken` | `domain/auth/entity` | `login_sessions`, `refresh_tokens` 테이블 |
-| `AuthErrorCode` | `domain/auth/exception` | `AUTH_INVALID_CREDENTIALS` ([5-3-QUALITY-ERROR-HANDLING.md](5-3-QUALITY-ERROR-HANDLING.md)) |
+| `AuthErrorCode` | `domain/auth/exception` | `AUTH_INVALID_CREDENTIALS`, `AUTH_WRONG_PASSWORD` ([5-3-QUALITY-ERROR-HANDLING.md](5-3-QUALITY-ERROR-HANDLING.md)) |
 
 - `global/security`의 필터가 `domain/auth`를 직접 부르지 않는다. `SecurityConfig`는 `AccessTokenAuthenticator` 빈이 있을 때만 필터를 붙인다. 다른 기능의 `@WebMvcTest`에는 이 빈이 없어 필터 없이 테스트 도우미(3-1-1)로 사용자를 넣는다.
 - 서버 시각은 `Clock` 빈(`global/config/ClockConfig`, UTC)에서 읽는다. 토큰 만료, 세션 수명, 회전 시각, 요청 제한 창이 모두 이 시계를 쓴다. 임시 비밀번호 만료(`temp_password_expires_at`)는 5-2-3의 쿼리대로 DB의 `now()`와 비교한다.
@@ -222,7 +222,7 @@ boolean member = user != null && user.hasRoleAtLeast(Role.MEMBER);
 | `LOGIN_ATTEMPTS_PER_IP` | `LoginService` | 모든 시도 |
 | `LOGIN_FAILURES_PER_IP_AND_EMAIL` | `LoginService` | 실패 <br> 확인 전에 `tryAcquire`로 잡고 성공하면 `release`로 돌려줌 |
 | `SIGNUP_ATTEMPTS_PER_IP` | `SignupController` | 본문 검증을 통과한 모든 시도 |
-| `PASSWORD_CONFIRM_FAILURES_PER_USER` | 비밀번호 변경, 탈퇴(#49) | 지금 비밀번호가 틀린 시도 <br> 로그인과 같이 확인 전에 잡고 맞으면 돌려줌 |
+| `PASSWORD_CONFIRM_FAILURES_PER_USER` | `CurrentPasswordConfirmer` (비밀번호 변경, 탈퇴) | 지금 비밀번호가 틀린 시도 <br> 로그인과 같이 확인 전에 잡고 맞으면 돌려줌 |
 
 - 실패만 세는 규칙을 시도한 뒤에 세면 동시에 들어온 시도가 모두 확인을 통과해 한도를 넘는다. 그래서 확인 전에 한 번을 잡는다. ([DECISIONS.md](DECISIONS.md) A21, 5-2-5)
 - 거부 로그는 창마다 처음 거부할 때만 남긴다. 거부할 때마다 남기면 누구나 로그를 쌓을 수 있다. (CWE-779)
@@ -310,3 +310,53 @@ public Map<Long, String> findDisplayNames(Collection<Long> userIds)
 | `NOT_ACTIVE_ADMIN` | 잠그고 보니 대상이 활성 관리자가 아님 | 다시 읽어 비관리자 경로로 한 번 처리함 |
 
 활성 관리자 수를 세기만 하는 조회는 행을 잠그지 않으므로 이 잠금을 대신할 수 없다.
+
+<br>
+
+### 3-1-8. 내 정보와 비밀번호 변경, 탈퇴
+
+본인이 자기 계정을 보고 바꾸는 구성 요소다. 요청과 응답은 계약 문서가, 조건부 갱신과 잠금은 동시성 문서가, 실패는 오류 처리 문서가 정한다. ([4-2-INTERACTION-CONTRACT.md](4-2-INTERACTION-CONTRACT.md) 4-2-7~9, [5-2-QUALITY-CONCURRENCY.md](5-2-QUALITY-CONCURRENCY.md) 5-2-3, 5-2-4, [5-3-QUALITY-ERROR-HANDLING.md](5-3-QUALITY-ERROR-HANDLING.md) 5-3-9)
+
+| 구성 요소 | 위치 | 하는 일 |
+|---|---|---|
+| `MyAccountController` | `domain/user/controller` | `GET /api/v1/users/me`, `PUT /api/v1/users/me/password`, `DELETE /api/v1/users/me` <br> 대상은 항상 `@CurrentUser`의 사용자임 |
+| `MyInfoResponse` | `domain/user/dto` | 내 정보 응답 <br> 본인에게만 줌 |
+| `PasswordChangeRequest`, `@NewPasswordDiffers` | `domain/user/dto` | 비밀번호 변경 요청 <br> 새 비밀번호에 가입과 같은 `@Password`를 붙이고, 지금 비밀번호와 같으면 거부함 |
+| `WithdrawalRequest` | `domain/user/dto` | 탈퇴 요청 <br> 지금 비밀번호 하나만 받음 |
+| `MyInfoService` | `domain/user/service` | 내 정보 조회 |
+| `CurrentPasswordConfirmer` | `domain/auth/service` | 지금 비밀번호 확인 <br> 요청 횟수 제한을 세고, 맞으면 확인한 계정과 해시를 돌려줌 |
+| `PasswordChangeService` | `domain/auth/service` | 비밀번호 변경 <br> 이메일과 같은지 확인, 새 해시 계산, 조건부 갱신, 세션 폐기, 새 세션 발급 |
+| `WithdrawalService` | `domain/user/service` | 탈퇴 <br> 역할로 경로를 골라 익명화하고 세션을 지움 |
+| `UserRepository.changePasswordIfCurrent`, `withdrawNonAdminIfCurrent`, `withdrawAdminIfCurrent` | `domain/user/repository` | 검증한 해시가 아직 현재 값일 때만 쓰는 조건부 `UPDATE` |
+| `LoginSessionRepository.revokeAllOfUser`, `deleteAllOfUser` | `domain/auth/repository` | 한 사용자의 세션을 모두 폐기하거나 지움 |
+
+**비밀번호 변경 처리 순서**
+
+1. Bean Validation이 필수 항목, 새 비밀번호 규칙, 지금 비밀번호와 같은지를 본다. 실패하면 400이고 요청 횟수 제한에 세지 않는다.
+2. `CurrentPasswordConfirmer`가 사용자 ID 기준 제한에서 한 번을 잡고 지금 비밀번호를 bcrypt로 확인한다. 틀리면 400이고 잡은 한 번은 실패로 남는다. 맞으면 돌려준다.
+3. 새 비밀번호가 이메일과 같으면 400이다. 이메일이 요청에 없어 여기서 본다.
+4. 새 비밀번호를 bcrypt로 해시한다. 1~4는 트랜잭션 밖에서 한다. bcrypt 계산 동안 DB 연결을 잡지 않으려는 것이다.
+5. 한 트랜잭션에서 `changePasswordIfCurrent`를 실행한다. 1행이면 그 사용자의 살아 있는 세션을 `PASSWORD_CHANGED`로 모두 폐기하고 `SessionIssuer`로 이 기기의 새 세션을 만든다. 0행이면 확인 직후 비밀번호가 바뀐 것이라 400이다.
+6. 컨트롤러가 로그인과 같은 본문, `Cache-Control: no-store`, 새 refresh 쿠키를 준다.
+
+- 임시 비밀번호로 로그인한 사람과 처음 관리자도 같은 API로 바꾼다. 지금 비밀번호 자리에 임시 비밀번호나 초기 비밀번호를 넣는다. 바꾸면 비밀번호 변경 필요 상태가 풀리고 임시 비밀번호 기록이 빈다. (#51)
+- 새 세션의 최대 수명은 바꾼 시각부터 30일이다. 로그인과 같은 `SessionIssuer.startSession`을 쓴다.
+- refresh 쿠키는 `RefreshTokenCookies`로 만든다. 로그인과 같은 이름, 경로, 속성이라 브라우저가 같은 쿠키로 덮어쓴다.
+
+**탈퇴 처리 순서**
+
+1. Bean Validation이 비밀번호가 비었는지 본다.
+2. 비밀번호 변경과 같은 `CurrentPasswordConfirmer`로 확인한다. 두 API가 같은 카운터를 센다.
+3. 트랜잭션을 시작하고 자기 계정을 다시 읽는다. 탈퇴했거나 해시가 확인한 값과 다르면 400이다.
+4. 관리자면 `ActiveAdminLock.lockAndCheck`로 잠그고, 마지막 활성 관리자면 409다. 잠그고 보니 관리자가 아니면 6으로 간다. 다른 관리자가 있으면 `withdrawAdminIfCurrent`를 실행한다. 관리자가 아니면 잠금 없이 `withdrawNonAdminIfCurrent`를 실행한다. (3-1-7)
+5. 1행이면 같은 트랜잭션에서 그 사용자의 로그인 세션을 모두 지운다. refresh 토큰은 CASCADE로 함께 지워진다.
+6. 0행이거나 4에서 관리자가 아니었으면 트랜잭션을 끝내고 새 트랜잭션에서 3부터 한 번만 다시 처리한다. 또 그러면 409 `AUTH_ROLE_CHANGE_CONFLICT`다.
+7. 트랜잭션이 끝난 뒤 처리 로그를 남기고, 컨트롤러가 204와 refresh 쿠키 삭제를 준다.
+
+- 탈퇴는 행을 지우지 않는다. 글과 앨범은 `users.id`를 참조한 채 남고, `findDisplayNames`가 탈퇴한 회원을 빼므로 작성자가 "탈퇴한 회원"으로 보인다. (3-1-5, [DECISIONS.md](DECISIONS.md) A7)
+- 이메일이 NULL이 되므로 같은 이메일로 다시 가입할 수 있다. (3-2-DESIGN-DB-SCHEMA.md `uk_users_email`)
+- 비밀번호 변경 필요 상태에서는 탈퇴가 필터에서 403으로 끝난다. 먼저 비밀번호를 바꿔야 한다. (5-1-3)
+
+**칸별 오류를 서비스에서 줄 때**
+
+새 비밀번호와 이메일 비교처럼 Bean Validation이 볼 수 없는 입력 규칙은 `BusinessException(CommonErrorCode.INVALID_INPUT, List.of(new ErrorResponse.FieldError(칸, 사유)))`로 던진다. 응답의 `errors`에 그대로 실린다.

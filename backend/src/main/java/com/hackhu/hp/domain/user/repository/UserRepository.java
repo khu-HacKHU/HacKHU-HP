@@ -76,6 +76,73 @@ public interface UserRepository extends JpaRepository<User, Long> {
             nativeQuery = true)
     int markTemporaryPasswordUsed(@Param("id") long id, @Param("verifiedHash") String verifiedHash);
 
+    /**
+     * 비밀번호 변경. 검증한 해시가 아직 현재 값일 때만 바꾼다 (5-2-3). 호출하는 쪽의 트랜잭션 안에서 부른다.
+     *
+     * <p>비밀번호 변경 필요 상태를 풀고 임시 비밀번호 기록을 비운다. 검증 직후 다른 기기에서 비밀번호가 바뀌었거나 임시 비밀번호가 발급되었거나 탈퇴했으면 0행이다.
+     *
+     * @return 바뀐 행 수. 1일 때만 세션을 폐기하고 새 세션을 만든다
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    """
+                    UPDATE users
+                       SET password_hash = :newHash,
+                           must_change_password = false,
+                           temp_password_expires_at = NULL,
+                           temp_password_used_at = NULL
+                     WHERE id = :id
+                       AND password_hash = :verifiedHash
+                       AND withdrawn_at IS NULL
+                    """,
+            nativeQuery = true)
+    int changePasswordIfCurrent(
+            @Param("id") long id,
+            @Param("verifiedHash") String verifiedHash,
+            @Param("newHash") String newHash);
+
+    /**
+     * 관리자가 아닌 회원의 탈퇴. 검증한 해시가 아직 현재 값이고 관리자가 아닐 때만 익명화한다 (5-2-3). 호출하는 쪽의 트랜잭션 안에서 부른다.
+     *
+     * <p>그 사이 관리자로 승격되었으면 0행이 되어 마지막 관리자 확인을 건너뛰지 않는다.
+     *
+     * @return 바뀐 행 수. 0이면 다시 읽어 맞는 경로로 처리한다
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    """
+                    UPDATE users
+                       SET email = NULL, name = NULL, password_hash = NULL, withdrawn_at = now()
+                     WHERE id = :id
+                       AND password_hash = :verifiedHash
+                       AND withdrawn_at IS NULL
+                       AND role <> 'ADMIN'
+                    """,
+            nativeQuery = true)
+    int withdrawNonAdminIfCurrent(@Param("id") long id, @Param("verifiedHash") String verifiedHash);
+
+    /**
+     * 관리자의 탈퇴. {@link com.hackhu.hp.domain.user.service.ActiveAdminLock}을 잡은 트랜잭션 안에서만 부른다 (5-2-3,
+     * 5-2-4).
+     *
+     * @return 바뀐 행 수. 0이면 다시 읽어 맞는 경로로 처리한다
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    """
+                    UPDATE users
+                       SET email = NULL, name = NULL, password_hash = NULL, withdrawn_at = now()
+                     WHERE id = :id
+                       AND password_hash = :verifiedHash
+                       AND withdrawn_at IS NULL
+                       AND role = 'ADMIN'
+                    """,
+            nativeQuery = true)
+    int withdrawAdminIfCurrent(@Param("id") long id, @Param("verifiedHash") String verifiedHash);
+
     /** 회원 목록. 탈퇴한 계정은 나오지 않는다 (4-2-10). */
     Page<User> findByWithdrawnAtIsNull(Pageable pageable);
 
