@@ -52,11 +52,25 @@ test('뒤 배경을 누르면 onCancel이 호출된다', () => {
   const onCancel = vi.fn()
   renderModal({ onCancel })
   // 창 안을 누르면 닫히지 않아야 한다.
-  fireEvent.click(screen.getByRole('dialog'))
+  fireEvent.mouseDown(screen.getByRole('dialog'))
   expect(onCancel).not.toHaveBeenCalled()
 
-  fireEvent.click(screen.getByRole('dialog').parentElement!)
+  fireEvent.mouseDown(screen.getByRole('dialog').parentElement!)
   expect(onCancel).toHaveBeenCalledTimes(1)
+})
+
+test('창 안에서 누르고 뒤 배경에서 떼면 닫히지 않는다', () => {
+  const onCancel = vi.fn()
+  renderModal({ onCancel })
+  const dialog = screen.getByRole('dialog')
+  const overlay = dialog.parentElement!
+
+  // 글자를 드래그로 고르다 창 밖에서 손을 떼는 경우다. click은 두 요소의 공통 조상인
+  // 배경에서 일어나므로, click으로 닫으면 여기서 닫혀 버린다.
+  fireEvent.mouseDown(dialog)
+  fireEvent.mouseUp(overlay)
+  fireEvent.click(overlay)
+  expect(onCancel).not.toHaveBeenCalled()
 })
 
 test('열려 있을 때 Escape를 누르면 onCancel이 호출된다', () => {

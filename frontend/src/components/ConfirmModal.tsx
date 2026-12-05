@@ -87,15 +87,25 @@ export function ConfirmModal({
   if (!open) return null
 
   return (
-    // 뒤를 눌러도 닫힌다. 키보드에는 Esc가 같은 역할을 하므로 이 요소에 역할을 주지 않는다.
-    <div className={s.overlay} onClick={onCancel}>
+    /*
+     * 뒤를 눌러도 닫힌다. 키보드에는 Esc가 같은 역할을 하므로 이 요소에 역할을 주지 않는다.
+     *
+     * click이 아니라 mousedown에서, 그리고 누른 자리가 이 요소 자신일 때만 닫는다.
+     * click은 누른 요소와 뗀 요소의 공통 조상에서 일어나므로, 창 안의 글자를 드래그로 고르다
+     * 밖에서 손을 떼면 창 안쪽의 stopPropagation으로 막히지 않고 닫혀 버린다.
+     */
+    <div
+      className={s.overlay}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onCancel()
+      }}
+    >
       <div
         className={s.dialog}
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        onClick={(event) => event.stopPropagation()}
       >
         <h2 className={s.title} id={titleId}>
           {title}
