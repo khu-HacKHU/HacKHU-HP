@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import { AlbumDetailView } from './AlbumDetailView'
 import { AlbumList } from './AlbumList'
 import { ApiError, deleteAlbum, fetchAlbum, fetchAlbums } from './api'
+import s from './gallery.module.css'
 import type { AlbumDetail, AlbumSummary } from './types'
-import './gallery.css'
 
 // 갤러리 화면: 목록을 보여 주고, 앨범을 고르면 상세로 바꾼다
 export function GalleryPage() {
@@ -88,11 +88,12 @@ export function GalleryPage() {
   // 목록을 못 불러왔으면 보여 줄 것이 없으니 화면 전체에 안내와 다시 시도 버튼을 둔다
   if (listError) {
     return (
-      <div>
-        <p role="alert" className="notice notice--warning">
+      <div className={s.page}>
+        <GalleryHead />
+        <p role="alert" className={s.warning}>
           {listError}
         </p>
-        <button type="button" className="button" onClick={retryAlbums}>
+        <button type="button" className={s.button} onClick={retryAlbums}>
           다시 시도
         </button>
       </div>
@@ -100,9 +101,9 @@ export function GalleryPage() {
   }
   if (selected) {
     return (
-      <div>
+      <div className={s.page}>
         {albumError && (
-          <p role="alert" className="notice notice--warning">
+          <p role="alert" className={s.warning}>
             {albumError}
           </p>
         )}
@@ -118,22 +119,43 @@ export function GalleryPage() {
       </div>
     )
   }
-  if (albums === null) return <p>불러오는 중...</p>
+  if (albums === null) {
+    return (
+      <div className={s.page}>
+        <GalleryHead />
+        <p className={s.empty}>불러오는 중...</p>
+      </div>
+    )
+  }
 
   // 앨범을 못 불러와도, 못 지워도 목록은 그대로 두고 그 위에 안내만 띄운다
   return (
-    <div>
+    <div className={s.page}>
+      <GalleryHead />
       {albumError && (
-        <p role="alert" className="notice notice--warning">
+        <p role="alert" className={s.warning}>
           {albumError}
         </p>
       )}
-      {loadingId !== null && <p>앨범을 불러오는 중...</p>}
+      {loadingId !== null && <p className={s.empty}>앨범을 불러오는 중...</p>}
       <AlbumList
         albums={albums}
         onSelect={handleSelect}
         disabled={loadingId !== null}
       />
+    </div>
+  )
+}
+
+/* 섹션 이름표와 한국어 제목 (UI 디자인 시스템 6-7). 다른 화면과 같은 머리 모양을 쓴다. */
+function GalleryHead() {
+  return (
+    <div className={s.head}>
+      <p className={s.label}>
+        <span className={s.dot} aria-hidden="true" />
+        GALLERY
+      </p>
+      <h1 className={s.title}>활동 사진</h1>
     </div>
   )
 }

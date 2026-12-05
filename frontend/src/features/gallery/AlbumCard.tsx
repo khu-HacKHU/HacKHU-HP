@@ -1,3 +1,4 @@
+import s from './gallery.module.css'
 import type { AlbumSummary } from './types'
 
 // 이 컴포넌트가 받는 props의 모양
@@ -17,13 +18,13 @@ export function AlbumCard({
     <li>
       <button
         type="button"
-        className="album-card"
+        className={s.albumCard}
         onClick={() => onSelect(album.id)}
         disabled={disabled}
       >
         <img src={album.coverPhotoUrl} alt={`${album.title} 대표 사진`} />
         <strong>{album.title}</strong>
-        <p className="album-card-meta">
+        <p className={s.albumCardMeta}>
           <time dateTime={album.eventDate}>{album.eventDate}</time>
           <span>사진 {album.photoCount}장</span>
         </p>
