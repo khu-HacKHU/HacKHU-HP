@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import s from './gallery.module.css'
 import type { AlbumDetail } from './types'
 
 // 이 컴포넌트가 받는 props의 모양
@@ -27,22 +28,24 @@ export function AlbumDetailView({
   const photos = [...album.photos].sort((a, b) => a.order - b.order)
   return (
     <section>
-      <button type="button" className="button" onClick={onBack}>
+      <button type="button" className={s.button} onClick={onBack}>
         목록으로
       </button>
       <h2>{album.title}</h2>
       {/* 날짜는 왼쪽, 삭제는 오른쪽 끝. 좁은 화면에서는 줄이 나뉜다 */}
-      <div className="album-meta">
-        <time dateTime={album.eventDate}>{album.eventDate}</time>
+      <div className={s.albumMeta}>
+        <time className={s.albumDate} dateTime={album.eventDate}>
+          {album.eventDate}
+        </time>
         {/* canDelete는 화면 표시용이고 권한 검사는 서버가 한다 (backend 4-2 2절) */}
         {album.canDelete &&
           (confirming ? (
-            <div className="album-confirm">
+            <div className={s.albumConfirm}>
               <p>앨범과 안의 사진이 모두 지워져요. 삭제할까요?</p>
-              <div className="confirm-actions">
+              <div className={s.confirmActions}>
                 <button
                   type="button"
-                  className="button button--danger"
+                  className={s.danger}
                   onClick={onDelete}
                   disabled={deleting}
                   ref={confirmButtonRef}
@@ -51,7 +54,7 @@ export function AlbumDetailView({
                 </button>
                 <button
                   type="button"
-                  className="button"
+                  className={s.button}
                   onClick={() => setConfirming(false)}
                   disabled={deleting}
                 >
@@ -62,14 +65,14 @@ export function AlbumDetailView({
           ) : (
             <button
               type="button"
-              className="button button--danger"
+              className={s.danger}
               onClick={() => setConfirming(true)}
             >
               앨범 삭제
             </button>
           ))}
       </div>
-      <ul className="album-photos">
+      <ul className={s.albumPhotos}>
         {photos.map((photo) => (
           <li key={photo.id}>
             <img

@@ -1,4 +1,5 @@
 import { AlbumCard } from './AlbumCard'
+import s from './gallery.module.css'
 import type { AlbumSummary } from './types'
 
 // 이 컴포넌트가 받는 props의 모양
@@ -18,7 +19,7 @@ export function AlbumList({
     return <p>아직 올라온 앨범이 없어요.</p>
   }
   return (
-    <ul className="album-grid">
+    <ul className={s.albumGrid}>
       {albums.map((album) => (
         <AlbumCard
           key={album.id}
