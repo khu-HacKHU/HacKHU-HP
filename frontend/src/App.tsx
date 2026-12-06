@@ -12,6 +12,8 @@ import { PendingNotice } from './components/PendingNotice'
 import { AuthProvider } from './components/AuthProvider'
 import { LoginPage } from './features/auth/LoginPage'
 import { SignupPage } from './features/auth/SignupPage'
+import { NoticeDetailPage } from './features/board/NoticeDetailPage'
+import { NoticeListPage } from './features/board/NoticeListPage'
 import { GalleryPage } from './features/gallery/GalleryPage'
 import { AboutPage } from './features/home/AboutPage'
 import { HomePage } from './features/home/HomePage'
@@ -30,15 +32,10 @@ function App() {
             <Route path="/gallery" element={<GalleryPage />} />
             <Route path="/about" element={<AboutPage />} />
 
-            <Route
-              path="/notice"
-              element={
-                <NotReady
-                  title="공지"
-                  body="운영진이 올린 동아리 소식을 누구나 읽는 게시판입니다."
-                />
-              }
-            />
+            {/* 공지는 공개다. 로그인하지 않은 방문자도 목록과 글을 본다 (board USER-STORIES 2절). */}
+            <Route path="/notice" element={<NoticeListPage />} />
+            <Route path="/notice/:noticeId" element={<NoticeDetailPage />} />
+
             <Route
               path="/free"
               element={
