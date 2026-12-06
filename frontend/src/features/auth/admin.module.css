@@ -278,3 +278,90 @@
     justify-content: flex-start;
   }
 }
+
+/* ---------------- 역할로 보기 (#48) ---------------- */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
+/* 지금 보고 있는 것은 색만으로 알리지 않고 굵기도 함께 올린다 (2절, 7절). */
+.filter,
+.filterNow {
+  padding: var(--space-2) var(--space-3);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--sans);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: all var(--hover-duration) var(--ease-out);
+}
+
+.filter {
+  color: var(--muted);
+}
+
+.filter:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.filterNow {
+  color: var(--lilac);
+  border-color: var(--lilac);
+  font-weight: 600;
+}
+
+/* ---------------- 역할 칸 (#48) ---------------- */
+
+/* 역할 고르기 (6-2). */
+.select {
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font-family: var(--sans);
+  font-size: var(--text-sm);
+}
+
+.select:focus-visible {
+  border-color: var(--lilac);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lilac) 18%, transparent);
+}
+
+.select:disabled {
+  opacity: 40%;
+}
+
+/* 관리자가 아니면 바꿀 수 없으니 지금 역할만 글자로 보여 준다. */
+.roleText {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+/* 내 줄임을 알린다. 자기 역할을 내리면 이 화면을 잃기 때문이다. */
+.me {
+  color: var(--cyan);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+}
+
+/* 줄마다 있는 역할 고르기에 화면에 보이는 이름표를 둘 자리가 없다. 읽기 프로그램에만 준다 (8절). */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
