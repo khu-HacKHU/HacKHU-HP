@@ -42,6 +42,11 @@ updates:
       prefix: chore
     cooldown:
       default-days: 7
+    # PostgreSQL은 메이저마다 데이터 디렉터리 형식이 달라 태그만 바꾸면 운영 DB가 뜨지 않는다.
+    # 메이저 업그레이드는 pg_dump와 복원으로 따로 한다 (DEPLOYMENT.md 3-4, #187).
+    ignore:
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
 
   # 백엔드 운영 이미지의 베이스 이미지. 다이제스트로 고정해 두어 바뀌면 PR로 올라온다
   - package-ecosystem: docker
@@ -56,6 +61,11 @@ updates:
       prefix: chore
     cooldown:
       default-days: 7
+    # JDK와 JRE는 build.gradle.kts의 toolchain(Java 21)과 같은 LTS를 따라간다. 비 LTS 메이저를
+    # 받지 않고, Java를 올릴 때는 toolchain과 두 이미지를 한 PR에서 같이 올린다 (#187).
+    ignore:
+      - dependency-name: eclipse-temurin
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
