@@ -182,7 +182,7 @@ test('목록을 받지 못하면 다시 시도를 준다', async () => {
 test('쪽이 하나면 페이지 번호를 그리지 않는다', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockImplementation(always(pageOf([pending(17, '홍길동')]), 1)),
+    vi.fn().mockImplementation(always(pageOf([pending(17, '홍길동')], 1))),
   )
   renderPage(makeUser())
   await screen.findByText('홍길동')
@@ -193,7 +193,7 @@ test('쪽이 하나면 페이지 번호를 그리지 않는다', async () => {
 test('다음 쪽으로 가면 그 쪽을 받는다', async () => {
   const spy = vi
     .fn()
-    .mockImplementation(always(pageOf([pending(17, '홍길동')]), 3))
+    .mockImplementation(always(pageOf([pending(17, '홍길동')], 3)))
   vi.stubGlobal('fetch', spy)
   renderPage(makeUser())
   await screen.findByText('홍길동')
