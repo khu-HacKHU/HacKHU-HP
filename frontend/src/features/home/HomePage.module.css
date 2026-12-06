@@ -397,11 +397,16 @@
   gap: var(--space-6);
   padding: var(--space-4) var(--space-2);
   border-bottom: 1px solid var(--line);
+  text-decoration: none;
   transition: background var(--hover-duration) var(--ease-out);
 }
 
 .noticeRow:hover {
   background: var(--panel);
+}
+
+.noticeRow:hover .noticeTitle {
+  color: var(--lilac);
 }
 
 .noticeDate {
@@ -412,6 +417,7 @@
 
 .noticeTitle {
   color: var(--ink);
+  transition: color var(--hover-duration) var(--ease-out);
 }
 
 /* ---------------- 최근 앨범 (6-6절) ---------------- */

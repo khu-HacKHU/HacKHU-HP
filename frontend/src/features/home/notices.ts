@@ -1,7 +1,9 @@
 /*
  * 메인 화면이 쓰는 공지 목록 (board backend 4-2-3).
  *
- * 게시판 화면이 생기면 그쪽 api.ts로 옮긴다. 지금은 메인 화면만 쓴다.
+ * 게시판 화면(#30)이 생긴 뒤에도 여기 둔다. features/board/api.ts를 가져오면 다른 기능의
+ * features/ 안쪽을 가져오지 않는다는 규칙을 어긴다 (frontend/AGENTS.md "폴더 구조").
+ * types.ts가 앨범 타입에 대해 내린 것과 같은 선택이다. 쓰는 곳이 더 늘면 그때 lib/로 올린다.
  */
 import { request } from '../../lib/api'
 import type { RecentNotice } from './types'
