@@ -1,7 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
+import type { AuthUser } from '../../lib/session'
 import { NoticeDetailPage } from './NoticeDetailPage'
+import { WithAuth } from './testAuth'
+import { makeUser } from './testUser'
 import type { Notice } from './types'
 
 const detail: Notice = {
@@ -13,18 +16,33 @@ const detail: Notice = {
   updatedAt: '2026-11-07T09:30:00Z',
 }
 
-function stubFetch(body: Notice | { status: number; code?: string }) {
-  const spy = vi.fn(() => {
-    if ('status' in body) {
+type Fail = { status: number; code?: string }
+
+/** GET은 notice를, DELETE는 onDelete가 돌려주는 것을 쓴다. */
+function stubFetch(notice: Notice | Fail, onDelete?: Fail) {
+  const spy = vi.fn((_url: string, init?: { method?: string }) => {
+    const method = init?.method ?? 'GET'
+    if (method === 'DELETE') {
+      if (onDelete === undefined) {
+        return Promise.resolve(new Response(null, { status: 204 }))
+      }
       return Promise.resolve(
-        new Response(JSON.stringify({ code: body.code ?? 'UNKNOWN' }), {
-          status: body.status,
+        new Response(JSON.stringify({ code: onDelete.code ?? 'UNKNOWN' }), {
+          status: onDelete.status,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      )
+    }
+    if ('status' in notice) {
+      return Promise.resolve(
+        new Response(JSON.stringify({ code: notice.code ?? 'UNKNOWN' }), {
+          status: notice.status,
           headers: { 'Content-Type': 'application/json' },
         }),
       )
     }
     return Promise.resolve(
-      new Response(JSON.stringify(body), {
+      new Response(JSON.stringify(notice), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       }),
@@ -34,12 +52,18 @@ function stubFetch(body: Notice | { status: number; code?: string }) {
   return spy
 }
 
-function renderDetail(path = '/notice/42') {
+function renderDetail({
+  path = '/notice/42',
+  user = null as AuthUser | null,
+} = {}) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/notice/:noticeId" element={<NoticeDetailPage />} />
-      </Routes>
+      <WithAuth user={user}>
+        <Routes>
+          <Route path="/notice/:noticeId" element={<NoticeDetailPage />} />
+          <Route path="/notice" element={<p>공지 목록 자리</p>} />
+        </Routes>
+      </WithAuth>
     </MemoryRouter>,
   )
 }
@@ -106,7 +130,7 @@ test('없는 공지면 안내와 목록으로 가는 링크가 보인다', async
 test('글 번호가 숫자가 아니면 서버에 묻지 않는다', async () => {
   // 경로 변수는 1 이상의 정수만 받는다 (board backend 4-2-2).
   const spy = stubFetch(detail)
-  renderDetail('/notice/abc')
+  renderDetail({ path: '/notice/abc' })
 
   expect(await screen.findByRole('alert')).toBeDefined()
   expect(spy).not.toHaveBeenCalled()
@@ -118,4 +142,116 @@ test('불러오기가 실패하면 목록으로 돌아갈 길을 준다', async 
 
   expect(await screen.findByRole('alert')).toBeDefined()
   expect(screen.getByRole('link', { name: '공지 목록으로' })).toBeDefined()
+})
+
+/* ---- 수정과 삭제 버튼 (#33) ---- */
+
+test('방문자에게는 수정과 삭제 버튼이 없다', async () => {
+  stubFetch(detail)
+  renderDetail()
+
+  await screen.findByText('홍길동')
+  expect(screen.queryByRole('link', { name: '공지 고치기' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '공지 삭제' })).toBeNull()
+})
+
+test('운영진이 아닌 동아리원에게는 수정과 삭제 버튼이 없다', async () => {
+  stubFetch(detail)
+  renderDetail({ user: makeUser('MEMBER', 7) })
+
+  await screen.findByText('홍길동')
+  expect(screen.queryByRole('link', { name: '공지 고치기' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '공지 삭제' })).toBeNull()
+})
+
+test('작성자인 운영진에게는 수정과 삭제 버튼이 보인다', async () => {
+  stubFetch(detail)
+  renderDetail({ user: makeUser('STAFF', 7) })
+
+  const edit = await screen.findByRole('link', { name: '공지 고치기' })
+  expect(edit.getAttribute('href')).toBe('/notice/42/edit')
+  expect(screen.getByRole('button', { name: '공지 삭제' })).toBeDefined()
+})
+
+test('남의 공지에는 운영진에게도 버튼이 없다', async () => {
+  stubFetch(detail)
+  renderDetail({ user: makeUser('STAFF', 9) })
+
+  await screen.findByText('홍길동')
+  expect(screen.queryByRole('button', { name: '공지 삭제' })).toBeNull()
+})
+
+test('관리자에게는 남의 공지에도 버튼이 보인다', async () => {
+  stubFetch(detail)
+  renderDetail({ user: makeUser('ADMIN', 9) })
+
+  expect(await screen.findByRole('button', { name: '공지 삭제' })).toBeDefined()
+})
+
+test('삭제는 확인 창을 거친다', async () => {
+  // 위험 버튼은 누른 뒤 한 번 더 확인한다 (디자인 시스템 6-1).
+  const spy = stubFetch(detail)
+  renderDetail({ user: makeUser('STAFF', 7) })
+
+  fireEvent.click(await screen.findByRole('button', { name: '공지 삭제' }))
+  expect(screen.getByRole('dialog')).toBeDefined()
+
+  // 확인 창을 띄우기만 해서는 아무것도 지우지 않는다.
+  expect(
+    spy.mock.calls.filter((call) => call[1]?.method === 'DELETE'),
+  ).toHaveLength(0)
+})
+
+test('확인 창에서 취소하면 지우지 않는다', async () => {
+  const spy = stubFetch(detail)
+  renderDetail({ user: makeUser('STAFF', 7) })
+
+  fireEvent.click(await screen.findByRole('button', { name: '공지 삭제' }))
+  fireEvent.click(screen.getByRole('button', { name: '취소' }))
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(
+    spy.mock.calls.filter((call) => call[1]?.method === 'DELETE'),
+  ).toHaveLength(0)
+})
+
+test('확인하면 지우고 목록으로 돌아간다', async () => {
+  const spy = stubFetch(detail)
+  renderDetail({ user: makeUser('STAFF', 7) })
+
+  fireEvent.click(await screen.findByRole('button', { name: '공지 삭제' }))
+  fireEvent.click(screen.getByRole('button', { name: '삭제' }))
+
+  expect(await screen.findByText('공지 목록 자리')).toBeDefined()
+  const deletes = spy.mock.calls.filter((call) => call[1]?.method === 'DELETE')
+  expect(deletes).toHaveLength(1)
+  expect(deletes[0][0]).toBe('/api/v1/notices/42')
+})
+
+test('권한이 없어 지우지 못하면 안내가 보이고 글은 그대로다', async () => {
+  stubFetch(detail, { status: 403, code: 'POST_FORBIDDEN' })
+  renderDetail({ user: makeUser('STAFF', 7) })
+
+  fireEvent.click(await screen.findByRole('button', { name: '공지 삭제' }))
+  fireEvent.click(screen.getByRole('button', { name: '삭제' }))
+
+  expect(await screen.findByRole('alert')).toHaveProperty(
+    'textContent',
+    '이 공지를 지울 권한이 없습니다.',
+  )
+  expect(
+    screen.getByRole('heading', { name: '11월 정기 세미나 안내' }),
+  ).toBeDefined()
+})
+
+test('이미 지워진 공지면 목록으로 보낸다', async () => {
+  stubFetch(detail, { status: 404, code: 'POST_NOT_FOUND' })
+  renderDetail({ user: makeUser('STAFF', 7) })
+
+  fireEvent.click(await screen.findByRole('button', { name: '공지 삭제' }))
+  fireEvent.click(screen.getByRole('button', { name: '삭제' }))
+
+  await waitFor(() => {
+    expect(screen.getByText('공지 목록 자리')).toBeDefined()
+  })
 })

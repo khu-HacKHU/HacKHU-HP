@@ -9,9 +9,23 @@
   padding: var(--section-y) var(--page-gutter);
 }
 
+/* 제목은 왼쪽, 글쓰기 버튼은 오른쪽 끝. 좁은 화면에서는 줄이 나뉜다. */
+.headRowTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
 /* 섹션 이름표와 한국어 제목 (6-7절). 갤러리와 같은 머리 모양을 쓴다. */
 .head {
   margin-bottom: var(--space-3);
+}
+
+.headRowTop .head {
+  margin-bottom: 0;
 }
 
 .label {
@@ -229,14 +243,94 @@
   overflow-wrap: break-word;
 }
 
-/* 기본 버튼 (6-1절). */
-.button {
-  display: inline-block;
-  padding: var(--space-2) var(--space-4);
-  background: transparent;
+/* 본문 아래의 수정과 삭제 (6-1절). */
+.articleActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line);
+}
+
+/* ---- 쓰기와 고치기 폼 (6-2절) ---- */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--measure);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* 모든 입력창에 화면에 보이는 이름표를 둔다. placeholder를 이름표 대신 쓰지 않는다 (6-2절). */
+.fieldLabel {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.input,
+.textarea {
+  padding: var(--space-3);
+  background: var(--bg);
+  color: var(--ink);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  color: var(--ink);
+  font-family: var(--sans);
+  font-size: var(--text-base);
+}
+
+.textarea {
+  /* 본문은 줄바꿈을 그대로 쓰므로 세로로만 늘린다. 가로로 늘리면 글 폭이 틀을 넘는다. */
+  resize: vertical;
+  line-height: 1.7;
+}
+
+.input:focus-visible,
+.textarea:focus-visible {
+  border-color: var(--lilac);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lilac) 18%, transparent);
+}
+
+.input[aria-invalid='true'],
+.textarea[aria-invalid='true'] {
+  border-color: var(--coral);
+}
+
+/* 오류 문구는 coral 글자로 입력창 아래에 둔다 (6-2절). 색만으로 알리지 않는다 (2절). */
+.fieldError {
+  margin: 0;
+  color: var(--coral);
+  font-size: var(--text-xs);
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+/* ---- 버튼 (6-1절) ---- */
+
+.primaryButton,
+.button,
+.danger {
+  display: inline-block;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
   font-family: var(--sans);
   font-size: var(--text-sm);
   font-weight: 500;
@@ -245,7 +339,44 @@
   transition: all var(--hover-duration) var(--ease-out);
 }
 
-.button:hover {
+/* 주요 버튼: lilac 배경, on-lilac 글자. 한 화면에 하나만 둔다. */
+.primaryButton {
+  background: var(--lilac);
+  color: var(--on-lilac);
+  border: 1px solid var(--lilac);
+}
+
+.primaryButton:hover:not(:disabled) {
+  background: var(--violet);
+  border-color: var(--violet);
+}
+
+.button {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+}
+
+.button:hover:not(:disabled) {
   color: var(--lilac);
   border-color: var(--lilac);
+}
+
+/* 위험 버튼: 투명 배경, coral 테두리와 글자. */
+.danger {
+  background: transparent;
+  color: var(--coral);
+  border: 1px solid var(--coral);
+}
+
+.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--coral) 12%, transparent);
+}
+
+/* 비활성은 원래 모양에 투명도 40% (6-1절). */
+.primaryButton:disabled,
+.button:disabled,
+.danger:disabled {
+  opacity: 0.4;
+  cursor: default;
 }

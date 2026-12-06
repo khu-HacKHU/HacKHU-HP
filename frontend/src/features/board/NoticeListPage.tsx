@@ -2,7 +2,7 @@
  * 공지 목록 화면 (#30).
  *
  * 누구나 본다. 로그인하지 않은 방문자에게도 목록과 글이 보인다 (board USER-STORIES 2절).
- * 운영진만 쓰는 글쓰기 버튼은 작성 화면과 함께 들어온다 (#33).
+ * 글쓰기 버튼은 운영진에게만 보인다. 숨기는 것은 편의일 뿐이고 권한 검사는 서버가 한다 (#33).
  *
  * 주소에 페이지를 남긴다. 공지는 공개라 링크를 공유하고 검색에 노출되어야 한다
  * (docs/spec/DECISIONS.md D7). 보이는 번호와 같게 주소도 1부터 세고, 서버가 0부터 세므로
@@ -11,8 +11,10 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { toDateText } from '../../lib/date'
+import { useAuth } from '../../lib/useAuth'
 import { fetchNotices } from './api'
 import s from './board.module.css'
+import { canWriteNotice } from './permissions'
 import type { NoticePage } from './types'
 
 /** 주소의 page를 1 이상의 정수로 읽는다. 없거나 이상한 값이면 첫 페이지다. */
@@ -36,6 +38,7 @@ type Loaded = {
 export function NoticeListPage() {
   const [params, setParams] = useSearchParams()
   const page = readPage(params.get('page'))
+  const { session, restoring } = useAuth()
 
   // 같은 페이지를 다시 시도할 수 있게 횟수를 센다. 페이지만으로는 key가 그대로다.
   const [attempt, setAttempt] = useState(0)
@@ -65,12 +68,20 @@ export function NoticeListPage() {
 
   return (
     <div className={s.page}>
-      <div className={s.head}>
-        <p className={s.label}>
-          <span className={s.dot} aria-hidden="true" />
-          NOTICE
-        </p>
-        <h1 className={s.title}>공지</h1>
+      <div className={s.headRowTop}>
+        <div className={s.head}>
+          <p className={s.label}>
+            <span className={s.dot} aria-hidden="true" />
+            NOTICE
+          </p>
+          <h1 className={s.title}>공지</h1>
+        </div>
+        {/* 복구가 끝나기 전에는 버튼을 두지 않는다. 나타났다 사라지는 것을 막는다. */}
+        {!restoring && canWriteNotice(session?.user ?? null) && (
+          <Link className={s.primaryButton} to="/notice/new">
+            공지 쓰기
+          </Link>
+        )}
       </div>
 
       <p className={s.lead}>운영진이 올린 동아리 소식입니다.</p>
