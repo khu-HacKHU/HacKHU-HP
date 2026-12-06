@@ -13,6 +13,7 @@ import { AuthProvider } from './components/AuthProvider'
 import { LoginPage } from './features/auth/LoginPage'
 import { SignupPage } from './features/auth/SignupPage'
 import { NoticeDetailPage } from './features/board/NoticeDetailPage'
+import { NoticeFormPage } from './features/board/NoticeFormPage'
 import { NoticeListPage } from './features/board/NoticeListPage'
 import { GalleryPage } from './features/gallery/GalleryPage'
 import { AboutPage } from './features/home/AboutPage'
@@ -34,7 +35,13 @@ function App() {
 
             {/* 공지는 공개다. 로그인하지 않은 방문자도 목록과 글을 본다 (board USER-STORIES 2절). */}
             <Route path="/notice" element={<NoticeListPage />} />
+            {/* /new가 /:noticeId보다 먼저 맞는다. 라우터가 고정된 조각을 더 높이 센다. */}
+            <Route path="/notice/new" element={<NoticeFormPage />} />
             <Route path="/notice/:noticeId" element={<NoticeDetailPage />} />
+            <Route
+              path="/notice/:noticeId/edit"
+              element={<NoticeFormPage editing />}
+            />
 
             <Route
               path="/free"

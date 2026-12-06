@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
+import type { AuthUser } from '../../lib/session'
 import { NoticeListPage } from './NoticeListPage'
+import { WithAuth } from './testAuth'
+import { makeUser } from './testUser'
 import type { NoticePage } from './types'
 
 function notice(id: number, title: string) {
@@ -46,10 +49,15 @@ function stubFetch(body: NoticePage | { status: number }) {
   return spy
 }
 
-function renderList(initialPath = '/notice') {
+function renderList(
+  initialPath = '/notice',
+  { user = null as AuthUser | null, restoring = false } = {},
+) {
   return render(
     <MemoryRouter initialEntries={[initialPath]}>
-      <NoticeListPage />
+      <WithAuth user={user} restoring={restoring}>
+        <NoticeListPage />
+      </WithAuth>
     </MemoryRouter>,
   )
 }
@@ -161,4 +169,45 @@ test('목록을 못 불러오면 안내와 다시 시도 버튼이 보인다', a
 
   expect(await screen.findByRole('alert')).toBeDefined()
   expect(screen.getByRole('button', { name: '다시 시도' })).toBeDefined()
+})
+
+/* ---- 글쓰기 버튼 (#33) ---- */
+
+test('방문자에게는 공지 쓰기 버튼이 없다', async () => {
+  stubFetch(page())
+  renderList()
+
+  await screen.findByText('11월 정기 세미나 안내')
+  expect(screen.queryByRole('link', { name: '공지 쓰기' })).toBeNull()
+})
+
+test('운영진이 아닌 동아리원에게는 공지 쓰기 버튼이 없다', async () => {
+  stubFetch(page())
+  renderList('/notice', { user: makeUser('MEMBER') })
+
+  await screen.findByText('11월 정기 세미나 안내')
+  expect(screen.queryByRole('link', { name: '공지 쓰기' })).toBeNull()
+})
+
+test('운영진에게는 공지 쓰기 버튼이 보인다', () => {
+  stubFetch(page())
+  renderList('/notice', { user: makeUser('STAFF') })
+
+  const write = screen.getByRole('link', { name: '공지 쓰기' })
+  expect(write.getAttribute('href')).toBe('/notice/new')
+})
+
+test('관리자에게도 공지 쓰기 버튼이 보인다', () => {
+  stubFetch(page())
+  renderList('/notice', { user: makeUser('ADMIN') })
+
+  expect(screen.getByRole('link', { name: '공지 쓰기' })).toBeDefined()
+})
+
+test('복구가 끝나기 전에는 공지 쓰기 버튼을 두지 않는다', () => {
+  // 버튼이 나타났다 사라지면 눌렀던 사람이 왜 사라졌는지 알 수 없다.
+  stubFetch(page())
+  renderList('/notice', { user: makeUser('STAFF'), restoring: true })
+
+  expect(screen.queryByRole('link', { name: '공지 쓰기' })).toBeNull()
 })
