@@ -12,6 +12,7 @@ import { PendingNotice } from './components/PendingNotice'
 import { AuthProvider } from './components/AuthProvider'
 import { ApprovalsPage } from './features/auth/ApprovalsPage'
 import { LoginPage } from './features/auth/LoginPage'
+import { MembersPage } from './features/auth/MembersPage'
 import { SignupPage } from './features/auth/SignupPage'
 import { GalleryPage } from './features/gallery/GalleryPage'
 import { AboutPage } from './features/home/AboutPage'
@@ -73,15 +74,7 @@ function App() {
             />
 
             <Route path="/admin/approvals" element={<ApprovalsPage />} />
-            <Route
-              path="/admin/members"
-              element={
-                <NotReady
-                  title="회원 관리"
-                  body="역할을 바꾸고 비밀번호를 초기화하는 화면입니다."
-                />
-              }
-            />
+            <Route path="/admin/members" element={<MembersPage />} />
 
             <Route path="*" element={<NotFound />} />
           </Routes>

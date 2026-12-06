@@ -1,10 +1,15 @@
 /*
- * 인증권한 API 호출 (docs/spec/auth/backend/4-2-INTERACTION-CONTRACT.md 4-2-3~4-2-12).
+ * 인증권한 API 호출 (docs/spec/auth/backend/4-2-INTERACTION-CONTRACT.md 4-2-3~4-2-13).
  *
  * 공통 처리는 src/lib/api.ts의 request가 한다.
  */
-import { request } from '../../lib/api'
-import { clearSession, setSession, type AuthUser } from '../../lib/session'
+import { refreshSession, request } from '../../lib/api'
+import {
+  clearSession,
+  replaceSession,
+  setSession,
+  type AuthUser,
+} from '../../lib/session'
 
 export type SignupInput = {
   email: string
@@ -116,4 +121,39 @@ export function rejectUser(userId: number): Promise<void> {
   return request<void>(`/api/v1/admin/users/${userId}/reject`, {
     method: 'POST',
   })
+}
+
+/** 역할 변경으로 줄 수 있는 역할 (4-2-13). `PENDING`으로는 바꿀 수 없다. */
+export type AssignableRole = 'MEMBER' | 'STAFF' | 'ADMIN'
+
+/**
+ * 역할을 바꾼다 (4-2-13). 관리자만 한다.
+ *
+ * <p>지금과 같은 역할로 바꾸면 아무것도 바꾸지 않고 성공을 준다. 그래서 화면이 "같은 역할인지"를
+ * 먼저 따질 필요는 없지만, 쓸데없는 요청을 줄이려고 화면에서도 막는다.
+ */
+export function changeUserRole(
+  userId: number,
+  role: AssignableRole,
+): Promise<AdminUser> {
+  return request<AdminUser>(`/api/v1/admin/users/${userId}/role`, {
+    method: 'PUT',
+    body: { role },
+  })
+}
+
+/**
+ * 세션을 서버 기준으로 다시 맞춘다.
+ *
+ * <p>역할은 요청마다 DB에서 읽으므로 **내 역할을 바꾸면 다음 요청부터 바로 반영된다**
+ * (`UserRoleService`). 화면의 세션은 로그인할 때 받은 역할을 들고 있어서, 내 역할을 내린 뒤에도
+ * 관리자용 버튼이 남고 누르면 403이 된다. 그래서 바꾼 뒤 refresh로 새 역할을 받아 온다.
+ *
+ * @return 맞춘 사용자. 쿠키가 없거나 서버가 실패하면 null (세션은 건드리지 않는다)
+ */
+export async function resyncSession(): Promise<AuthUser | null> {
+  const result = await refreshSession()
+  if (result.status !== 'ok') return null
+  replaceSession(result.token.user, result.token.accessToken)
+  return result.token.user
 }
