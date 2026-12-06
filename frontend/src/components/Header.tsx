@@ -12,24 +12,9 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { logout } from '../features/auth/api'
-import type { AuthUser } from '../lib/session'
 import { useAuth } from '../lib/useAuth'
 import s from './Header.module.css'
-
-const ROLE_LABEL: Record<AuthUser['role'], string> = {
-  PENDING: '승인 대기',
-  MEMBER: '동아리원',
-  STAFF: '운영진',
-  ADMIN: '관리자',
-}
-
-const ROLE_CLASS: Record<AuthUser['role'], string> = {
-  PENDING: s.pending,
-  MEMBER: s.member,
-  STAFF: s.staff,
-  // 관리자 배지는 운영진과 다르게 채운다. 역할 변경을 부탁할 사람을 알아볼 수 있게 한다 (6-4).
-  ADMIN: s.admin,
-}
+import { RoleBadge } from './RoleBadge'
 
 /** 가운데 메뉴 (7절). 자유게시판과 자료게시판은 방문자에게도 보인다. */
 const MENU = [
@@ -155,8 +140,9 @@ export function Header() {
         ) : (
           <div className={s.auth}>
             <span className={s.name}>{session.user.name}</span>
-            <span className={`${s.badge} ${ROLE_CLASS[session.user.role]}`}>
-              {ROLE_LABEL[session.user.role]}
+            {/* 배지가 공용으로 올라가, 좁은 화면에서 접는 일은 이 자리가 맡는다. */}
+            <span className={s.badgeSlot}>
+              <RoleBadge role={session.user.role} />
             </span>
             <Link className={s.button} to="/me">
               내 정보
