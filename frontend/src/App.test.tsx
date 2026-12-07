@@ -69,3 +69,53 @@ test('첫 화면에 메인 화면이 보인다', async () => {
     }),
   ).toBeDefined()
 })
+
+test('메인 화면의 최근 공지는 상세로 가는 링크다', async () => {
+  // 메인 화면이 공지를 보여 주고 갈 곳이 없으면 막다른 길이 된다 (#30).
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      const path = String(url)
+      if (path === '/api/v1/auth/refresh') {
+        return Promise.resolve(new Response(null, { status: 401 }))
+      }
+      const content = path.startsWith('/api/v1/notices')
+        ? [
+            {
+              id: 42,
+              title: '11월 정기 세미나 안내',
+              createdAt: '2026-11-07T09:30:00Z',
+            },
+          ]
+        : []
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            content,
+            page: 0,
+            size: 20,
+            totalElements: content.length,
+            totalPages: content.length,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+    }),
+  )
+  window.history.pushState({}, '', '/')
+  render(<App />)
+
+  const link = await screen.findByRole('link', {
+    name: /11월 정기 세미나 안내/,
+  })
+  expect(link.getAttribute('href')).toBe('/notice/42')
+})
+
+test('/notice 주소로 들어오면 공지 목록 화면이 보인다', async () => {
+  stubFetch()
+  window.history.pushState({}, '', '/notice')
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: '공지' })).toBeDefined()
+  // 로그인하지 않은 방문자에게도 목록이 보인다 (board USER-STORIES 2절).
+  expect(await screen.findByText('아직 공지가 없습니다.')).toBeDefined()
+})

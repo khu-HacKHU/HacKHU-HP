@@ -14,20 +14,12 @@
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { toDateText } from '../../lib/date'
 import { useAuth } from '../../lib/useAuth'
 import { fetchRecentAlbums } from './api'
 import { fetchRecentNotices } from './notices'
 import type { RecentAlbum, RecentNotice } from './types'
 import s from './HomePage.module.css'
-
-/** 서버가 주는 ISO 시각을 목록의 날짜 칸에 쓸 YYYY-MM-DD로 바꾼다. 보는 사람의 시간대로 적는다. */
-function toDateText(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
 
 export function HomePage() {
   const { session, restoring } = useAuth()
@@ -70,7 +62,7 @@ export function HomePage() {
             id="notice-title"
             label="NOTICE"
             title="최근 공지"
-            note="공지 목록 화면은 준비 중입니다"
+            link={{ to: '/notice', text: '공지 전체 보기' }}
           />
           <NoticeArea notices={notices} failed={noticesFailed} />
         </div>
@@ -216,11 +208,14 @@ function NoticeArea({
   return (
     <ul className={s.noticeList}>
       {notices.map((notice) => (
-        <li className={s.noticeRow} key={notice.id}>
-          <time className={s.noticeDate} dateTime={notice.createdAt}>
-            {toDateText(notice.createdAt)}
-          </time>
-          <span className={s.noticeTitle}>{notice.title}</span>
+        <li key={notice.id}>
+          {/* 줄 전체가 상세로 가는 링크다 (#30). */}
+          <Link className={s.noticeRow} to={`/notice/${notice.id}`}>
+            <time className={s.noticeDate} dateTime={notice.createdAt}>
+              {toDateText(notice.createdAt)}
+            </time>
+            <span className={s.noticeTitle}>{notice.title}</span>
+          </Link>
         </li>
       ))}
     </ul>
