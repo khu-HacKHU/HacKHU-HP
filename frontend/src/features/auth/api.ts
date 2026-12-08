@@ -1,5 +1,5 @@
 /*
- * 인증권한 API 호출 (docs/spec/auth/backend/4-2-INTERACTION-CONTRACT.md 4-2-3~4-2-6).
+ * 인증권한 API 호출 (docs/spec/auth/backend/4-2-INTERACTION-CONTRACT.md 4-2-3~4-2-9).
  *
  * 공통 처리는 src/lib/api.ts의 request가 한다.
  */
@@ -66,5 +66,56 @@ export async function logout(): Promise<void> {
     clearSession()
     throw caught
   }
+  clearSession()
+}
+
+/** 내 정보 (4-2-7). 로그인 응답의 사용자에 `createdAt`이 더 붙는다. */
+export type MyInfo = {
+  id: number
+  email: string
+  name: string
+  role: AuthUser['role']
+  mustChangePassword: boolean
+  createdAt: string
+}
+
+/** 내 정보를 받는다. 대상은 토큰의 사용자다. 경로나 본문으로 보내지 않는다 (CWE-639). */
+export function fetchMyInfo(): Promise<MyInfo> {
+  return request<MyInfo>('/api/v1/users/me')
+}
+
+/**
+ * 비밀번호를 바꾼다 (4-2-8).
+ *
+ * <p>성공하면 서버가 이 기기를 포함한 **모든** 로그인 세션을 폐기하고, 이 기기에만 새 세션을
+ * 준다. 응답은 로그인 응답과 같다. **그래서 받은 토큰으로 세션을 갈아 끼워야 한다.** 안 하면
+ * 들고 있던 access 토큰이 발급 시각과 무관하게 전부 거부되어 다음 요청부터 401이다.
+ */
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<AuthUser> {
+  const token = await request<TokenResponse>('/api/v1/users/me/password', {
+    method: 'PUT',
+    body: { currentPassword, newPassword },
+  })
+  setSession({ user: token.user, accessToken: token.accessToken })
+  return token.user
+}
+
+/**
+ * 탈퇴한다 (4-2-9).
+ *
+ * <p>되돌릴 수 없으므로 access 토큰만으로 하지 않고 지금 비밀번호를 본문으로 다시 확인한다.
+ * `DELETE`에 본문을 싣는 것은 계약에 적혀 있다 (4-2-9).
+ *
+ * <p>성공하면 서버가 쿠키를 지운다. 화면의 세션도 같이 비운다. 안 비우면 없는 계정의 사용자가
+ * 헤더에 남는다.
+ */
+export async function withdraw(password: string): Promise<void> {
+  await request<void>('/api/v1/users/me', {
+    method: 'DELETE',
+    body: { password },
+  })
   clearSession()
 }

@@ -1,0 +1,33 @@
+/*
+ * 역할 배지 (docs/spec/UI-DESIGN-SYSTEM.md 6-4).
+ * 값은 토큰에서만 가져온다 (frontend/AGENTS.md "스타일링").
+ */
+
+/* mono 0.75rem, 1px 테두리, 모서리 4px, 배경 없음. */
+.badge {
+  padding: 0 var(--space-2);
+  border: 1px solid currentcolor;
+  border-radius: var(--radius-badge);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.pending {
+  color: var(--muted);
+}
+
+.member {
+  color: var(--cyan);
+}
+
+.staff {
+  color: var(--violet);
+}
+
+/* 관리자는 채워서 운영진과 다르게 보인다. */
+.admin {
+  background: var(--violet);
+  color: var(--on-lilac);
+  border-color: var(--violet);
+}

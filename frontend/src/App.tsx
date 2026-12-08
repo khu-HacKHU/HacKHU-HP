@@ -11,6 +11,7 @@ import { MemberOnly, NotReady } from './components/Placeholder'
 import { PendingNotice } from './components/PendingNotice'
 import { AuthProvider } from './components/AuthProvider'
 import { LoginPage } from './features/auth/LoginPage'
+import { MyAccountPage } from './features/auth/MyAccountPage'
 import { SignupPage } from './features/auth/SignupPage'
 import { NoticeDetailPage } from './features/board/NoticeDetailPage'
 import { NoticeListPage } from './features/board/NoticeListPage'
@@ -58,15 +59,7 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
             <Route path="/password" element={<PasswordChangeNotReady />} />
-            <Route
-              path="/me"
-              element={
-                <NotReady
-                  title="내 정보"
-                  body="이메일과 이름, 역할을 보고 비밀번호를 바꾸거나 탈퇴하는 화면입니다."
-                />
-              }
-            />
+            <Route path="/me" element={<MyAccountPage />} />
 
             <Route
               path="/admin/approvals"
