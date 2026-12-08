@@ -10,6 +10,7 @@ import { Header } from './components/Header'
 import { MemberOnly, NotReady } from './components/Placeholder'
 import { PendingNotice } from './components/PendingNotice'
 import { AuthProvider } from './components/AuthProvider'
+import { ApprovalsPage } from './features/auth/ApprovalsPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { SignupPage } from './features/auth/SignupPage'
 import { NoticeDetailPage } from './features/board/NoticeDetailPage'
@@ -68,15 +69,7 @@ function App() {
               }
             />
 
-            <Route
-              path="/admin/approvals"
-              element={
-                <NotReady
-                  title="가입 승인"
-                  body="운영진이 승인 대기 회원을 승인하거나 거절하는 화면입니다."
-                />
-              }
-            />
+            <Route path="/admin/approvals" element={<ApprovalsPage />} />
             <Route
               path="/admin/members"
               element={
