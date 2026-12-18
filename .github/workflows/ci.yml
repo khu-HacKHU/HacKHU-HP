@@ -5,10 +5,12 @@ name: CI
 # 워크플로 단위 `on.paths` 대신 잡 단위 `if`로 거르는 이유: ruleset의 필수 상태 검사는
 # 워크플로 자체가 트리거되지 않으면 "대기 중"으로 남아 PR이 영원히 머지되지 않는다.
 # 잡 단위로 건너뛰면 skipped는 성공으로 취급된다. 필수 검사로는 마지막 `ci-ok` 하나만 건다.
+#
+# pull_request는 base 브랜치를 거르지 않는다. 다른 PR 위에 쌓은 PR(base가 feat/...)도
+# 리뷰 전에 테스트 결과가 있어야 한다 (#197). 머지 조건은 ruleset이 develop과 release에만 건다.
 
 on:
   pull_request:
-    branches: [main, develop, 'release/**']
   push:
     branches: [develop]
 
