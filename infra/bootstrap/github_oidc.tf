@@ -1,5 +1,9 @@
 locals {
-  repo       = "khu-HacKHU/HacKHU-HP"
+  repo = "khu-HacKHU/HacKHU-HP"
+  # 2026-07-15 뒤에 만든 레포라 OIDC 토큰의 sub에 owner와 레포의 숫자 ID가 붙는다 (immutable subject).
+  # 이름을 바꾸거나 같은 이름으로 다시 만들어도 다른 레포가 역할을 받지 못한다. job_workflow_ref는 이름 형식 그대로다.
+  # 값은 `gh api repos/khu-HacKHU/HacKHU-HP/actions/oidc/customization/sub`의 sub_claim_prefix다.
+  sub_prefix = "repo:khu-HacKHU@334449456/HacKHU-HP@1390515233"
   region     = "ap-northeast-2"
   account_id = data.aws_caller_identity.current.account_id
 }
@@ -28,7 +32,7 @@ data "aws_iam_policy_document" "assume_plan" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${local.repo}:pull_request"]
+      values   = ["${local.sub_prefix}:pull_request"]
     }
     # PR이 자기 워크플로 파일을 고쳐 역할을 쓰지 못하게, develop에 있는 재사용 워크플로의 잡만 받는다.
     condition {
@@ -54,7 +58,7 @@ data "aws_iam_policy_document" "assume_apply" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${local.repo}:ref:refs/heads/develop"]
+      values   = ["${local.sub_prefix}:ref:refs/heads/develop"]
     }
     # develop의 워크플로 중 id-token을 요청하는 것이 늘어도, 정해 둔 두 파일의 잡만 역할을 받게 한다.
     condition {
