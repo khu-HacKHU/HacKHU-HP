@@ -1,5 +1,5 @@
 /*
- * 인증권한 API 호출 (docs/spec/auth/backend/4-2-INTERACTION-CONTRACT.md 4-2-3~4-2-6).
+ * 인증권한 API 호출 (docs/spec/auth/backend/4-2-INTERACTION-CONTRACT.md 4-2-3~4-2-12).
  *
  * 공통 처리는 src/lib/api.ts의 request가 한다.
  */
@@ -67,4 +67,53 @@ export async function logout(): Promise<void> {
     throw caught
   }
   clearSession()
+}
+
+/** 회원 목록의 한 줄 (4-2-10). 승인, 역할 변경 응답도 같은 형식이다. */
+export type AdminUser = {
+  id: number
+  email: string
+  name: string
+  role: AuthUser['role']
+  createdAt: string
+  /** 승인된 적이 없으면 null. */
+  approvedAt: string | null
+}
+
+/** 쪽 나눈 회원 목록 (docs/conventions/api.md 4절). */
+export type AdminUserPage = {
+  content: AdminUser[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
+/**
+ * 회원 목록을 받는다 (4-2-10). 운영진 이상이다. 탈퇴한 계정은 나오지 않는다.
+ *
+ * <p>`size`와 `sort`는 보내지 않는다. 서버 기본값이 20개, `createdAt,desc`이고 화면이 그대로
+ * 쓴다. 보내면 기본값이 두 군데가 되어 한쪽만 바뀐다.
+ */
+export function fetchAdminUsers(
+  role: AuthUser['role'] | null,
+  page: number,
+): Promise<AdminUserPage> {
+  const query = new URLSearchParams({ page: String(page) })
+  if (role !== null) query.set('role', role)
+  return request<AdminUserPage>(`/api/v1/admin/users?${query.toString()}`)
+}
+
+/** 가입을 승인한다 (4-2-11). 본문이 없다. 역할이 `MEMBER`가 된다. */
+export function approveUser(userId: number): Promise<AdminUser> {
+  return request<AdminUser>(`/api/v1/admin/users/${userId}/approve`, {
+    method: 'POST',
+  })
+}
+
+/** 가입을 거절한다 (4-2-12). 계정을 지운다. 같은 이메일로 다시 가입할 수 있다. */
+export function rejectUser(userId: number): Promise<void> {
+  return request<void>(`/api/v1/admin/users/${userId}/reject`, {
+    method: 'POST',
+  })
 }

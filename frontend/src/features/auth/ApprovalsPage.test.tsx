@@ -1,0 +1,344 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, expect, test, vi } from 'vitest'
+import { AuthContext } from '../../lib/authContext'
+import { clearSession, setSession, type AuthUser } from '../../lib/session'
+import { ApprovalsPage } from './ApprovalsPage'
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+/**
+ * 호출할 때마다 응답을 새로 만든다.
+ *
+ * <p>`Response`의 본문은 한 번만 읽을 수 있다. `mockResolvedValue`로 같은 객체를 돌려주면
+ * 두 번째 요청이 "body already read"로 깨진다. 이 화면은 승인·거절 뒤에 목록을 다시 받으므로
+ * 한 테스트에서 같은 응답을 두 번 쓴다.
+ */
+function always(body: unknown, status = 200) {
+  return () => Promise.resolve(json(body, status))
+}
+
+function makeUser(role: AuthUser['role'] = 'STAFF', id = 1): AuthUser {
+  return {
+    id,
+    email: 'staff@example.com',
+    name: '운영진',
+    role,
+    mustChangePassword: false,
+  }
+}
+
+function pending(id: number, name: string) {
+  return {
+    id,
+    email: `user${id}@example.com`,
+    name,
+    role: 'PENDING',
+    createdAt: '2026-11-05T09:30:00Z',
+    approvedAt: null,
+  }
+}
+
+function pageOf(content: unknown[], totalPages = 1, page = 0) {
+  return {
+    content,
+    page,
+    size: 20,
+    totalElements: content.length,
+    totalPages,
+  }
+}
+
+function renderPage(
+  user: AuthUser | null,
+  { restoring = false }: { restoring?: boolean } = {},
+) {
+  if (user !== null) setSession({ user, accessToken: 'token-1' })
+  return render(
+    <AuthContext.Provider
+      value={{
+        session: user === null ? null : { user, accessToken: 'token-1' },
+        restoring,
+      }}
+    >
+      <MemoryRouter>
+        <ApprovalsPage />
+      </MemoryRouter>
+    </AuthContext.Provider>,
+  )
+}
+
+/** 그 메서드로 보낸 요청들. */
+function sentBy(spy: ReturnType<typeof vi.fn>, method: string) {
+  return spy.mock.calls.filter(
+    (call) => ((call[1] as { method?: string })?.method ?? 'GET') === method,
+  )
+}
+
+/** 확인 창 안의 버튼. 창 밖의 버튼과 이름이 같아 창 안에서 찾는다. */
+function inDialog(label: string): HTMLButtonElement {
+  const dialog = screen.getByRole('dialog')
+  const found = [...dialog.querySelectorAll('button')].find(
+    (it) => it.textContent === label,
+  )
+  if (found === undefined) {
+    throw new Error(`확인 창에 "${label}" 버튼이 없습니다.`)
+  }
+  return found
+}
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  clearSession()
+})
+
+// ---------------- 권한 (USER-STORIES 3절) ----------------
+
+test('운영진은 승인 대기 회원 목록을 받는다', async () => {
+  const spy = vi
+    .fn()
+    .mockImplementation(always(pageOf([pending(17, '홍길동')])))
+  vi.stubGlobal('fetch', spy)
+  renderPage(makeUser('STAFF'))
+
+  expect(await screen.findByText('홍길동')).toBeDefined()
+  expect(screen.getByText('user17@example.com')).toBeDefined()
+  expect(screen.getByText('2026-11-05')).toBeDefined()
+  // 역할 PENDING만 받는다. 전체를 받아 화면에서 걸러 내지 않는다.
+  expect(String(spy.mock.calls[0][0])).toContain('role=PENDING')
+})
+
+test('관리자도 볼 수 있다', async () => {
+  // 역할 계층이 ADMIN > STAFF라 운영진 권한에 관리자가 포함된다.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation(always(pageOf([pending(17, '홍길동')]))),
+  )
+  renderPage(makeUser('ADMIN'))
+
+  expect(await screen.findByText('홍길동')).toBeDefined()
+})
+
+test('동아리원은 목록을 볼 수 없고 요청도 가지 않는다', async () => {
+  const spy = vi.fn().mockImplementation(always(pageOf([])))
+  vi.stubGlobal('fetch', spy)
+  renderPage(makeUser('MEMBER'))
+
+  expect(
+    await screen.findByText(/운영진만 볼 수 있는 화면입니다/),
+  ).toBeDefined()
+  expect(spy).not.toHaveBeenCalled()
+})
+
+test('로그인하지 않았으면 로그인 링크를 준다', async () => {
+  const spy = vi.fn().mockImplementation(always(pageOf([])))
+  vi.stubGlobal('fetch', spy)
+  renderPage(null)
+
+  expect(
+    await screen.findByRole('link', { name: '로그인하러 가기' }),
+  ).toBeDefined()
+  expect(spy).not.toHaveBeenCalled()
+})
+
+test('로그인 상태를 되살리는 중에는 권한 안내를 띄우지 않는다', () => {
+  const spy = vi.fn().mockImplementation(always(pageOf([])))
+  vi.stubGlobal('fetch', spy)
+  renderPage(null, { restoring: true })
+
+  // 복구가 끝나기 전에 띄우면 운영진에게도 잠깐 보인다.
+  expect(screen.queryByText(/운영진만 볼 수 있는/)).toBeNull()
+  expect(spy).not.toHaveBeenCalled()
+})
+
+// ---------------- 목록 (4-2-10) ----------------
+
+test('승인 대기 회원이 없으면 없다고 알린다', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockImplementation(always(pageOf([]))))
+  renderPage(makeUser())
+
+  expect(
+    await screen.findByText('승인 대기 중인 회원이 없습니다.'),
+  ).toBeDefined()
+})
+
+test('목록을 받지 못하면 다시 시도를 준다', async () => {
+  const spy = vi.fn().mockImplementation(always({}, 500))
+  vi.stubGlobal('fetch', spy)
+  renderPage(makeUser())
+
+  expect(await screen.findByText(/목록을 불러오지 못했습니다/)).toBeDefined()
+  spy.mockImplementation(always(pageOf([pending(17, '홍길동')])))
+  fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+
+  expect(await screen.findByText('홍길동')).toBeDefined()
+})
+
+test('쪽이 하나면 페이지 번호를 그리지 않는다', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockImplementation(always(pageOf([pending(17, '홍길동')], 1))),
+  )
+  renderPage(makeUser())
+  await screen.findByText('홍길동')
+
+  expect(screen.queryByRole('navigation', { name: '페이지' })).toBeNull()
+})
+
+test('다음 쪽으로 가면 그 쪽을 받는다', async () => {
+  const spy = vi
+    .fn()
+    .mockImplementation(always(pageOf([pending(17, '홍길동')], 3)))
+  vi.stubGlobal('fetch', spy)
+  renderPage(makeUser())
+  await screen.findByText('홍길동')
+
+  fireEvent.click(screen.getByRole('button', { name: '다음' }))
+
+  // 화면은 1쪽부터 세고 서버는 0쪽부터 센다 (API 규약 4절).
+  await waitFor(() =>
+    expect(String(spy.mock.calls.at(-1)?.[0])).toContain('page=1'),
+  )
+})
+
+// ---------------- 승인 (4-2-11) ----------------
+
+async function openList(content = [pending(17, '홍길동')], totalPages = 1) {
+  const spy = vi.fn().mockImplementation(always(pageOf(content, totalPages)))
+  vi.stubGlobal('fetch', spy)
+  renderPage(makeUser())
+  await screen.findByText(content[0].name)
+  spy.mockClear()
+  return spy
+}
+
+test('승인은 확인 없이 바로 보내고 결과를 알린다', async () => {
+  const spy = await openList()
+  spy.mockImplementationOnce(
+    always({ ...pending(17, '홍길동'), role: 'MEMBER' }),
+  )
+  spy.mockImplementation(always(pageOf([])))
+
+  fireEvent.click(screen.getByRole('button', { name: '승인' }))
+
+  await waitFor(() => expect(sentBy(spy, 'POST')).toHaveLength(1))
+  expect(sentBy(spy, 'POST')[0][0]).toBe('/api/v1/admin/users/17/approve')
+  expect(
+    await screen.findByText('홍길동 님을 동아리원으로 승인했습니다.'),
+  ).toBeDefined()
+})
+
+test('승인한 뒤 목록을 다시 받는다', async () => {
+  const spy = await openList()
+  spy.mockImplementationOnce(
+    always({ ...pending(17, '홍길동'), role: 'MEMBER' }),
+  )
+  spy.mockImplementation(always(pageOf([])))
+
+  fireEvent.click(screen.getByRole('button', { name: '승인' }))
+
+  // 다시 받지 않으면 승인한 사람이 목록에 남아 또 승인을 누를 수 있다.
+  expect(
+    await screen.findByText('승인 대기 중인 회원이 없습니다.'),
+  ).toBeDefined()
+})
+
+test('이미 처리된 회원이면 이유를 알리고 목록을 다시 받는다', async () => {
+  const spy = await openList()
+  spy.mockImplementationOnce(
+    always({ code: 'AUTH_USER_NOT_PENDING', message: '' }, 409),
+  )
+  spy.mockImplementation(always(pageOf([])))
+
+  fireEvent.click(screen.getByRole('button', { name: '승인' }))
+
+  expect(await screen.findByText(/이미 처리된 회원입니다/)).toBeDefined()
+  expect(
+    await screen.findByText('승인 대기 중인 회원이 없습니다.'),
+  ).toBeDefined()
+})
+
+test('탈퇴했거나 없는 회원이면 찾을 수 없다고 알린다', async () => {
+  const spy = await openList()
+  spy.mockImplementationOnce(
+    always({ code: 'AUTH_USER_NOT_FOUND', message: '' }, 404),
+  )
+  spy.mockImplementation(always(pageOf([])))
+
+  fireEvent.click(screen.getByRole('button', { name: '승인' }))
+
+  expect(await screen.findByText(/그 회원을 찾을 수 없습니다/)).toBeDefined()
+})
+
+// ---------------- 거절 (4-2-12) ----------------
+
+test('거절은 확인 창을 먼저 띄우고 요청을 보내지 않는다', async () => {
+  const spy = await openList()
+  fireEvent.click(screen.getByRole('button', { name: '거절' }))
+
+  expect(await screen.findByText('가입을 거절하시겠습니까?')).toBeDefined()
+  // 계정을 지우는 일이다. 띄우기만 해서 지워지면 안 된다 (6-1).
+  expect(sentBy(spy, 'POST')).toHaveLength(0)
+})
+
+test('확인 창에 누구를 거절하는지 적는다', async () => {
+  await openList()
+  fireEvent.click(screen.getByRole('button', { name: '거절' }))
+
+  // 여러 줄이 있는 목록에서 엉뚱한 사람을 지우지 않게 이름을 보여 준다.
+  expect(await screen.findByText(/홍길동 님의 계정이 지워집니다/)).toBeDefined()
+})
+
+test('확인 창에서 그만두면 요청을 보내지 않는다', async () => {
+  const spy = await openList()
+  fireEvent.click(screen.getByRole('button', { name: '거절' }))
+  await screen.findByText('가입을 거절하시겠습니까?')
+  fireEvent.click(inDialog('그만두기'))
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(sentBy(spy, 'POST')).toHaveLength(0)
+})
+
+test('확인하면 거절을 보내고 목록을 다시 받는다', async () => {
+  const spy = await openList()
+  spy.mockImplementationOnce(() =>
+    Promise.resolve(new Response(null, { status: 204 })),
+  )
+  spy.mockImplementation(always(pageOf([])))
+
+  fireEvent.click(screen.getByRole('button', { name: '거절' }))
+  await screen.findByText('가입을 거절하시겠습니까?')
+  fireEvent.click(inDialog('거절하기'))
+
+  await waitFor(() => expect(sentBy(spy, 'POST')).toHaveLength(1))
+  expect(sentBy(spy, 'POST')[0][0]).toBe('/api/v1/admin/users/17/reject')
+  expect(
+    await screen.findByText('홍길동 님의 가입을 거절했습니다.'),
+  ).toBeDefined()
+})
+
+test('처리 중에는 모든 줄의 버튼을 잠근다', async () => {
+  const spy = await openList([pending(17, '홍길동'), pending(18, '김철수')])
+  // 끝나지 않는 요청으로 처리 중 상태를 붙잡는다.
+  spy.mockReturnValueOnce(new Promise(() => {}))
+
+  fireEvent.click(screen.getAllByRole('button', { name: '승인' })[0])
+
+  // 두 번 누르면 두 번 보낸다. 다른 줄도 같이 잠가 목록이 바뀌는 중에 못 누르게 한다.
+  await waitFor(() => {
+    const buttons = screen.getAllByRole('button', {
+      name: '승인',
+    }) as HTMLButtonElement[]
+    expect(buttons.every((it) => it.disabled)).toBe(true)
+  })
+  expect(
+    (
+      screen.getAllByRole('button', { name: '거절' }) as HTMLButtonElement[]
+    ).every((it) => it.disabled),
+  ).toBe(true)
+})
