@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { paintPattern } from '../../lib/poster'
 import { guides } from './aboutGuides'
 import s from './AboutPage.module.css'
-const title = (id: number) => guides[id].title.replace('\n', ' ')
+const title = (id: number) => guides[id].title.replaceAll(/\r\n?|\n/g, ' ')
 function Cover({ id, turn = 0 }: { id: number; turn?: number }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const phase = useRef(0)
