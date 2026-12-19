@@ -10,6 +10,7 @@ import { Header } from './components/Header'
 import { MemberOnly, NotReady } from './components/Placeholder'
 import { PendingNotice } from './components/PendingNotice'
 import { AuthProvider } from './components/AuthProvider'
+import { RequiredChange } from './features/auth/RequiredChange'
 import { ApprovalsPage } from './features/auth/ApprovalsPage'
 import { LoginPage } from './features/auth/LoginPage'
 import { SignupPage } from './features/auth/SignupPage'
@@ -58,7 +59,7 @@ function App() {
 
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
-            <Route path="/password" element={<PasswordChangeNotReady />} />
+            <Route path="/password" element={<RequiredChange />} />
             <Route
               path="/me"
               element={
@@ -70,31 +71,12 @@ function App() {
             />
 
             <Route path="/admin/approvals" element={<ApprovalsPage />} />
-            <Route
-              path="/admin/members"
-              element={
-                <NotReady
-                  title="회원 관리"
-                  body="역할을 바꾸고 비밀번호를 초기화하는 화면입니다."
-                />
-              }
-            />
-
+            <Route path="/admin/members" element={<ApprovalsPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </main>
       </AuthProvider>
     </BrowserRouter>
-  )
-}
-
-// 임시 비밀번호로 로그인하면 여기로 온다 (auth 4-2-4). 화면은 #51에서 만들고 이 자리를 대체한다.
-function PasswordChangeNotReady() {
-  return (
-    <p>
-      비밀번호를 변경해야 이용할 수 있습니다. 변경 화면은 아직 준비 중입니다.
-      운영진에게 문의해 주세요.
-    </p>
   )
 }
 
