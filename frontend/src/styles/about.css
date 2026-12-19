@@ -1,0 +1,48 @@
+:root {
+  --home-accent: #ccadff;
+  --space-5: 1.25rem;
+  --board-fff: #fff;
+  --about-soft: #bbb9d2;
+  --about-shade: #0b0912df;
+  --about-spine: #17152e42;
+  --about-panel: #15162b;
+  --about-rule: #393b58;
+  --about-dim: #06071ad9;
+  --about-disabled: #858398;
+}
+[data-cover='0'] {
+  --sheet: #bb93ff;
+  --type: #1a0c36;
+  --print: #371569;
+}
+[data-cover='1'] {
+  --sheet: #23243f;
+  --type: #ffffff;
+  --print: #c09cff;
+}
+[data-cover='2'] {
+  --sheet: #efebfa;
+  --type: #211739;
+  --print: #8550ef;
+}
+[data-cover='3'] {
+  --sheet: #352460;
+  --type: #fff;
+  --print: #c6aaff;
+}
+[data-cover='4'] {
+  --sheet: #dbc3fa;
+  --type: #221144;
+  --print: #6736a2;
+}
+[data-cover='5'] {
+  --sheet: #20213a;
+  --type: #fff;
+  --print: #bd98ff;
+}
+[data-cover='6'] {
+  --sheet: #6740ac;
+  --type: #fff;
+  --print: #e3d6ff;
+}
+/* 회원 게시판 */
