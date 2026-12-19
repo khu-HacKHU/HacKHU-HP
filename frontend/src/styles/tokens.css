@@ -76,7 +76,20 @@
    *
    * 섹션 높이를 calc(--h * 100svh)로 두고 위아래를 --padt, --padb로 띄운다. 섹션 사이를
    * 선으로 나누지 않고 높이와 여백만으로 나눈다. --nav는 고정 헤더 높이다 (7절). */
-  --nav: 3.5rem;
+  --nav: 4.5rem;
+  --home-width: min(86%, 1290px);
+  --home-gap: 6%;
+  --paper: #d4befc;
+  --press: #301b52;
+  --home-accent: #ccadff;
+  --home-rule: #827e97;
+  --study: #cfafff;
+  --ctf: #96dfff;
+  --seminar: #ffbada;
+  --space-5: 1.25rem;
+  --home-veil: #0f1022ec;
+  --backdrop: #060615be;
+  --circle: 50%;
   --padt: clamp(var(--space-16), 3rem + 4vw, 7.5rem);
   --padb: clamp(var(--space-12), 2rem + 3vw, var(--space-16));
 
@@ -116,4 +129,42 @@ h3 {
 :focus-visible {
   outline: 2px solid var(--lilac);
   outline-offset: 2px;
+}
+
+@media (max-width: 1080px) {
+  :root {
+    --home-width: 90%;
+  }
+}
+@media (max-width: 940px) {
+  :root {
+    --home-gap: 4%;
+    --nav: 4rem;
+  }
+}
+@media (max-width: 720px) {
+  :root {
+    --home-width: 88%;
+  }
+}
+
+html {
+  scroll-padding-top: calc(var(--nav) + var(--space-3));
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after,
+  *::before {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
+main:focus {
+  outline: none;
+}
+
+:root {
+  --thread: #e5ccff;
 }

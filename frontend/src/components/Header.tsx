@@ -2,14 +2,14 @@
  * 공통 헤더 (#26, #57).
  *
  * 구성은 디자인 시스템 7절을 따른다. 왼쪽 로고, 가운데 메뉴 다섯 개, 오른쪽 로그인 상태다.
- * 760px보다 좁으면 가운데 메뉴와 관리 메뉴를 접고 메뉴 버튼으로 연다.
+ * 940px 이하에서는 가운데 메뉴와 관리 메뉴를 접고 메뉴 버튼으로 연다.
  *
  * 권한에 따라 메뉴를 감추는 것은 화면 편의일 뿐이다. 권한 검사는 서버가 한다
  * (frontend/AGENTS.md "코드 규칙").
  *
  * 두 기능 이상이 쓰므로 src/components/에 둔다 (frontend/AGENTS.md "폴더 구조").
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router'
 import { logout } from '../features/auth/api'
 import type { AuthUser } from '../lib/session'
@@ -47,17 +47,29 @@ export function Header() {
   const [logoutFailed, setLogoutFailed] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
+  const menuButton = useRef<HTMLButtonElement>(null)
+
   // Esc로 닫는다. 키보드만 쓰는 사람이 메뉴에 갇히지 않게 한다 (8절).
   useEffect(() => {
     if (!menuOpen) return
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setMenuOpen(false)
+      if (event.key === 'Escape') {
+        setMenuOpen(false)
+        menuButton.current?.focus()
+      }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    const narrow = window.matchMedia?.('(max-width: 940px)')
+    const close = () => setMenuOpen(false)
+    narrow?.addEventListener('change', close)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      narrow?.removeEventListener('change', close)
+    }
   }, [menuOpen])
 
   async function onLogout() {
+    setMenuOpen(false)
     setLeaving(true)
     setLogoutFailed(false)
     try {
@@ -84,22 +96,20 @@ export function Header() {
       </a>
 
       <div className={s.inner}>
-        <Link className={s.logo} to="/">
-          {/* 이름이 Hack과 KHU(경희대)를 합친 말이라 KHU를 다른 색으로 둔다. */}
-          Hac<span className={s.logoMark}>KHU</span>
+        <Link className={s.logo} to="/" onClick={() => setMenuOpen(false)}>
+          <img src="/hackhu-white.png" alt="HacKHU" width="46" height="41" />
         </Link>
 
         <button
+          ref={menuButton}
           className={s.burger}
+          aria-label={menuOpen ? '메뉴 닫기' : '메뉴 열기'}
           type="button"
           aria-expanded={menuOpen}
           aria-controls="header-menu"
           onClick={() => setMenuOpen((open) => !open)}
         >
-          <span className={s.burgerIcon} aria-hidden="true">
-            {menuOpen ? '✕' : '☰'}
-          </span>
-          {menuOpen ? '메뉴 닫기' : '메뉴 열기'}
+          <span className={s.burgerIcon} aria-hidden="true"></span>
         </button>
 
         <nav
@@ -119,6 +129,16 @@ export function Header() {
               {item.label}
             </NavLink>
           ))}
+          {session && menuOpen && (
+            <button
+              type="button"
+              className={s.smallLogout}
+              disabled={leaving}
+              onClick={onLogout}
+            >
+              로그아웃
+            </button>
+          )}
         </nav>
 
         {/* 운영진 이상만 본다 (7절). 관리자의 역할 변경은 회원 관리 화면 안에 있다. */}
@@ -145,10 +165,18 @@ export function Header() {
         {/* 복구가 끝나기 전에는 로그인 여부를 단정하지 않는다. 버튼이 깜빡이는 것을 막는다. */}
         {restoring ? null : session === null ? (
           <div className={s.auth}>
-            <Link className={s.button} to="/login">
+            <Link
+              className={s.button}
+              onClick={() => setMenuOpen(false)}
+              to="/login"
+            >
               로그인
             </Link>
-            <Link className={s.primaryButton} to="/signup">
+            <Link
+              className={s.primaryButton}
+              onClick={() => setMenuOpen(false)}
+              to="/signup"
+            >
               가입하기
             </Link>
           </div>
@@ -158,11 +186,15 @@ export function Header() {
             <span className={`${s.badge} ${ROLE_CLASS[session.user.role]}`}>
               {ROLE_LABEL[session.user.role]}
             </span>
-            <Link className={s.button} to="/me">
-              내 정보
-            </Link>
-            <button
+            <NavLink
               className={s.button}
+              onClick={() => setMenuOpen(false)}
+              to="/me"
+            >
+              내 정보
+            </NavLink>
+            <button
+              className={s.button + ' ' + s.logout}
               type="button"
               onClick={onLogout}
               disabled={leaving}
