@@ -320,4 +320,87 @@ class FreePostApiTest {
     private int postCount() {
         return jdbcTemplate.queryForObject("SELECT count(*) FROM post", Integer.class);
     }
+
+    @Test
+    void 비회원과_승인대기자는_참여_내역도_조회할_수_없다() throws Exception {
+        for (String path :
+                java.util.List.of(
+                        "/api/v1/member-boards/FREE",
+                        "/api/v1/member-boards/ARCHIVE",
+                        "/api/v1/member-boards/FREE/replies")) {
+            mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+            mockMvc.perform(get(path).with(as(AUTHOR, Role.PENDING)))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void 보관함은_본인에게만_보이고_다른_게시판의_글에는_반응할_수_없다() throws Exception {
+        long id = savePost("FREE", AUTHOR, BASE);
+        String base = "/api/v1/member-boards/";
+        mockMvc.perform(
+                        put(base + "FREE/" + id + "/marks/SAVE?active=true")
+                                .with(as(AUTHOR, Role.MEMBER)))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get(base + "FREE?saved=true").with(as(AUTHOR, Role.MEMBER)))
+                .andExpect(jsonPath("$.totalElements").value(1));
+        mockMvc.perform(get(base + "FREE?saved=true").with(as(ADMIN, Role.ADMIN)))
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mockMvc.perform(
+                        put(base + "ARCHIVE/" + id + "/marks/SAVE?active=true")
+                                .with(as(AUTHOR, Role.MEMBER)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 한_부원의_표는_변경해도_한_개다() throws Exception {
+        String base = "/api/v1/member-boards/FREE";
+        mockMvc.perform(
+                        json(
+                                        post(base + "/polls"),
+                                        "{\"post\":" + BODY + ",\"options\":[\"수요일\",\"목요일\"]}")
+                                .with(as(AUTHOR, Role.MEMBER)))
+                .andExpect(status().isCreated());
+        long id = jdbcTemplate.queryForObject("SELECT id FROM post", Long.class);
+        for (String v : java.util.List.of("1", "1", "2")) {
+            mockMvc.perform(
+                            json(put(base + "/" + id + "/vote"), "{\"slot\":" + v + "}")
+                                    .with(as(AUTHOR, Role.MEMBER)))
+                    .andExpect(status().isNoContent());
+        }
+        mockMvc.perform(get(base).with(as(OTHER_MEMBER, Role.MEMBER)))
+                .andExpect(jsonPath("$.content[0].choices[1].count").value(1))
+                .andExpect(jsonPath("$.content[0].choices[1].selected").value(false));
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM post_vote", Integer.class))
+                .isEqualTo(1);
+        mockMvc.perform(
+                        json(put(base + "/" + id + "/vote"), "{\"slot\":null}")
+                                .with(as(AUTHOR, Role.MEMBER)))
+                .andExpect(status().isNoContent());
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM post_vote", Integer.class))
+                .isZero();
+    }
+
+    @Test
+    void 타인_답글은_관리자만_수정하고_이력이_남는다() throws Exception {
+        long id = savePost("FREE", AUTHOR, BASE);
+        String base = "/api/v1/member-boards/FREE/" + id + "/replies";
+        String text = "{\"content\":\"수요일\"}";
+        mockMvc.perform(json(post(base), text).with(as(AUTHOR, Role.MEMBER)))
+                .andExpect(status().isCreated());
+        String url =
+                base + "/" + jdbcTemplate.queryForObject("SELECT id FROM post_reply", Long.class);
+        mockMvc.perform(json(put(url), text).with(as(OTHER_MEMBER, Role.MEMBER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(delete(url).with(as(OTHER_MEMBER, Role.MEMBER)))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(json(put(url), text).with(as(ADMIN, Role.ADMIN)))
+                .andExpect(status().isNoContent());
+        mockMvc.perform(get(base).with(as(AUTHOR, Role.MEMBER)))
+                .andExpect(jsonPath("$[0].adminEdited").value(true));
+        assertThat(
+                        jdbcTemplate.queryForObject(
+                                "SELECT editor_id FROM post_reply_revision", Long.class))
+                .isEqualTo(ADMIN);
+    }
 }
