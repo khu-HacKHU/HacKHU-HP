@@ -6,11 +6,13 @@
  * 틀린 것인지 알 수 없다.
  */
 import { BrowserRouter, Link, Route, Routes } from 'react-router'
+import { Community } from './features/board/Community'
 import { Header } from './components/Header'
 import { MemberOnly, NotReady } from './components/Placeholder'
 import { PendingNotice } from './components/PendingNotice'
 import { AuthProvider } from './components/AuthProvider'
 import { ApprovalsPage } from './features/auth/ApprovalsPage'
+import { MemberBoard } from './features/board/MemberBoard'
 import { LoginPage } from './features/auth/LoginPage'
 import { SignupPage } from './features/auth/SignupPage'
 import { NoticeDetailPage } from './features/board/NoticeDetailPage'
@@ -43,7 +45,9 @@ function App() {
                 <MemberOnly
                   title="자유게시판"
                   body="동아리원끼리 이야기하는 게시판입니다."
-                />
+                >
+                  <MemberBoard section="FREE" view={Community} />
+                </MemberOnly>
               }
             />
             <Route
