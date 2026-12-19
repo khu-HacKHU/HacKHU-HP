@@ -1,12 +1,15 @@
 import '../../styles/card.css'
-import { useRef, useState, type PointerEvent } from 'react'
+import { useRef, type PointerEvent } from 'react'
 import type { AuthUser } from '../../lib/session'
 import { ROLE_LABEL } from '../../components/roleLabel'
 import signature from './white-hacker.svg'
 import s from './ProfilePage.module.css'
 
-export function MemberCard({ name, role }: Pick<AuthUser, 'name' | 'role'>) {
-  const [flipped, setFlipped] = useState(false)
+type CardProps = Pick<AuthUser, 'name' | 'role'> & {
+  flipped: boolean
+  setFlipped: (value: boolean) => void
+}
+export function MemberCard({ name, role, flipped, setFlipped }: CardProps) {
   const approved = role === 'MEMBER' || role === 'STAFF' || role === 'ADMIN'
   const stage = useRef<HTMLDivElement>(null)
   function tilt(event: PointerEvent<HTMLButtonElement>) {
