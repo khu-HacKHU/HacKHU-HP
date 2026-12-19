@@ -6,7 +6,6 @@
  * 틀린 것인지 알 수 없다.
  */
 import { BrowserRouter, Link, Route, Routes } from 'react-router'
-import { Community } from './features/board/Community'
 import { Header } from './components/Header'
 import { MemberOnly, NotReady } from './components/Placeholder'
 import { PendingNotice } from './components/PendingNotice'
@@ -15,6 +14,7 @@ import { ApprovalsPage } from './features/auth/ApprovalsPage'
 import { MemberBoard } from './features/board/MemberBoard'
 import { LoginPage } from './features/auth/LoginPage'
 import { SignupPage } from './features/auth/SignupPage'
+import { Community } from './features/board/Community'
 import { NoticeDetailPage } from './features/board/NoticeDetailPage'
 import { NoticeListPage } from './features/board/NoticeListPage'
 import { GalleryPage } from './features/gallery/GalleryPage'
