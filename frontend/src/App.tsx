@@ -73,7 +73,7 @@ function App() {
 
             <Route path="/admin/approvals" element={<ApprovalsPage />} />
             <Route path="/admin/members" element={<ApprovalsPage />} />
-            <Route path="*" element={<NotReady />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </main>
       </AuthProvider>
@@ -81,13 +81,11 @@ function App() {
   )
 }
 
-function NotReady({
-  title = '404',
-  body = '없는 주소입니다.',
-}: {
-  title?: string
-  body?: string
-}) {
+function NotFound() {
+  return <NotReady title="404" body="없는 주소입니다." />
+}
+
+function NotReady({ title, body }: { title: string; body: string }) {
   return (
     <section className={styles.page}>
       <div className={styles.card}>
