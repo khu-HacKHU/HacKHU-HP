@@ -4,115 +4,69 @@
  */
 
 .page {
-  max-width: var(--page-max);
+  composes: page from '../../styles/Page.module.css';
+}
+.listPage {
+  width: var(--home-width);
   margin: 0 auto;
-  padding: var(--section-y) var(--page-gutter);
+  padding-bottom: var(--section-y);
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
-
-/* 섹션 이름표와 한국어 제목 (6-7절). 갤러리와 같은 머리 모양을 쓴다. */
-.head {
-  margin-bottom: var(--space-3);
-}
-
-.label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-2);
-  color: var(--cyan);
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.3em;
-}
-
-.dot {
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: 50%;
-  background: var(--cyan);
-}
-
-.title {
-  margin: 0;
-  font-size: var(--text-2xl);
-  font-weight: 700;
-  letter-spacing: var(--title-tracking);
-}
-
-.lead {
-  margin: 0 0 var(--space-8);
-  max-width: var(--measure);
-  color: var(--muted);
-}
-
-/* ---- 목록 ---- */
-
-.rows {
-  margin: 0 0 var(--space-8);
-  padding: 0;
+.grid {
   list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-/* 머리글은 mono, muted (6-5절). 표가 아니라 목록이라 화면 읽기에는 숨긴다. */
-.headRow,
-.row {
   display: grid;
-  grid-template-columns: 1fr 7rem 7rem;
-  gap: var(--space-4);
-  align-items: baseline;
-  padding: var(--space-3) var(--space-2);
-  border-bottom: 1px solid var(--line);
+  padding: 0;
+  margin: 0;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: clamp(205px, 16vw, 245px);
+  gap: var(--space-3);
 }
-
-.headRow {
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--text-xs);
+.grid li {
+  grid-column: span 4;
+  min-height: 0;
 }
-
-.row {
-  color: var(--ink);
-  text-decoration: none;
-  transition: background var(--hover-duration) var(--ease-out);
+.grid li:first-child {
+  grid-column: span 7;
+  grid-row: span 2;
 }
-
-/* 마우스를 올린 줄은 panel 배경 (6-5절). */
-.row:hover {
-  background: var(--panel);
+.grid li:nth-child(2),
+.grid li:nth-child(3) {
+  grid-column: span 5;
 }
-
-.row:hover .colTitle {
-  color: var(--lilac);
+.grid li:only-child,
+.grid li:nth-child(3n + 4):last-child {
+  grid-column: span 12;
 }
-
-.colTitle {
-  font-size: var(--text-base);
-  transition: color var(--hover-duration) var(--ease-out);
+.grid li:nth-child(2):last-child {
+  grid-row: span 2;
 }
-
-/* 작성자와 작성일은 mono, muted (6-5절). */
-.colAuthor,
-.colDate {
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--text-sm);
+.grid li:nth-child(3n + 4):nth-last-child(2),
+.grid li:nth-child(3n + 5):last-child {
+  grid-column: span 6;
 }
-
-/* 760px보다 좁으면 표 형태 목록은 줄 단위로 바뀐다 (4절). */
-@media (max-width: 760px) {
-  .headRow {
-    display: none;
+@media (max-width: 850px) {
+  .grid {
+    grid-auto-rows: 185px;
+    gap: var(--space-2);
   }
-
-  .row {
-    grid-template-columns: 1fr;
-    gap: var(--space-1);
+  .grid li:nth-child(n) {
+    grid-column: span 6;
+    grid-row: span 1;
+  }
+  .grid li:first-child {
+    grid-column: span 12;
+    grid-row: span 2;
+  }
+  .grid li:nth-child(even):last-child {
+    grid-column: span 12;
   }
 }
-
-/* 빈 목록은 muted 글자 (6-5절). */
+@media (max-width: 560px) {
+  .grid {
+    grid-auto-rows: 160px;
+  }
+}
 .empty {
   margin: 0 0 var(--space-8);
   color: var(--muted);
@@ -189,18 +143,20 @@
   color: var(--lilac);
 }
 
+.page:has(.article) {
+  max-width: var(--measure);
+}
 .article {
   max-width: var(--measure);
 }
 
-.articleTitle {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: var(--title-tracking);
+.full {
+  display: block;
+  width: 100%;
+  margin-bottom: var(--space-6);
 }
-
 .articleMeta {
+  padding-top: var(--space-4);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -248,4 +204,39 @@
 .button:hover {
   color: var(--lilac);
   border-color: var(--lilac);
+}
+
+.backLink::before {
+  content: '←';
+  display: inline-block;
+  margin-right: var(--space-2);
+  transition: transform 0.25s var(--ease-out);
+}
+.backLink:is(:hover, :focus-visible)::before {
+  transform: translateX(-4px);
+}
+
+.manage {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.manage button {
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  padding: 10px;
+  min-height: 44px;
+}
+.manage button:hover {
+  color: var(--home-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.reserve {
+  height: clamp(235px, 33vh, 340px);
+  background: var(--panel);
 }

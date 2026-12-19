@@ -5,7 +5,7 @@
  * 화면은 Placeholder로 받는다. 메뉴에서 "없는 주소입니다"가 나오면 안 만든 것인지 주소가
  * 틀린 것인지 알 수 없다.
  */
-import { BrowserRouter, Link, Route, Routes } from 'react-router'
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router'
 import { Header } from './components/Header'
 import { MemberOnly, NotReady } from './components/Placeholder'
 import { PendingNotice } from './components/PendingNotice'
@@ -20,6 +20,82 @@ import { AboutPage } from './features/home/AboutPage'
 import { HomePage } from './features/home/HomePage'
 import './styles/tokens.css'
 
+function Pages() {
+  const location = useLocation()
+  const origin =
+    /^\/notice\/\d+$/.test(location.pathname) && location.state?.origin
+  const background =
+    typeof origin === 'string' &&
+    (/^\/notice(\?|$)/.test(origin) || origin === '/')
+      ? origin
+      : null
+  return (
+    <>
+      <Routes location={background ?? location}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/gallery" element={<GalleryPage />} />
+        <Route path="/about" element={<AboutPage />} />
+
+        {/* 공지는 공개다. 로그인하지 않은 방문자도 목록과 글을 본다 (board USER-STORIES 2절). */}
+        <Route path="/notice" element={<NoticeListPage />} />
+        <Route path="/notice/:noticeId" element={<NoticeDetailPage />} />
+
+        <Route
+          path="/free"
+          element={
+            <MemberOnly
+              title="자유게시판"
+              body="동아리원끼리 이야기하는 게시판입니다."
+            />
+          }
+        />
+        <Route
+          path="/archive"
+          element={
+            <MemberOnly
+              title="자료게시판"
+              body="스터디와 활동 자료를 파일로 주고받는 게시판입니다."
+            />
+          }
+        />
+
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+        <Route path="/password" element={<PasswordChangeNotReady />} />
+        <Route
+          path="/me"
+          element={
+            <NotReady
+              title="내 정보"
+              body="이메일과 이름, 역할을 보고 비밀번호를 바꾸거나 탈퇴하는 화면입니다."
+            />
+          }
+        />
+
+        <Route path="/admin/approvals" element={<ApprovalsPage />} />
+        <Route
+          path="/admin/members"
+          element={
+            <NotReady
+              title="회원 관리"
+              body="역할을 바꾸고 비밀번호를 초기화하는 화면입니다."
+            />
+          }
+        />
+
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+      {background && (
+        <Routes>
+          <Route
+            path="/notice/:noticeId"
+            element={<NoticeDetailPage overlay />}
+          />
+        </Routes>
+      )}
+    </>
+  )
+}
 function App() {
   return (
     <BrowserRouter>
@@ -28,60 +104,7 @@ function App() {
         <PendingNotice />
         {/* 헤더의 "본문으로 건너뛰기"가 여기로 온다 (디자인 시스템 8절). */}
         <main id="main">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/gallery" element={<GalleryPage />} />
-            <Route path="/about" element={<AboutPage />} />
-
-            {/* 공지는 공개다. 로그인하지 않은 방문자도 목록과 글을 본다 (board USER-STORIES 2절). */}
-            <Route path="/notice" element={<NoticeListPage />} />
-            <Route path="/notice/:noticeId" element={<NoticeDetailPage />} />
-
-            <Route
-              path="/free"
-              element={
-                <MemberOnly
-                  title="자유게시판"
-                  body="동아리원끼리 이야기하는 게시판입니다."
-                />
-              }
-            />
-            <Route
-              path="/archive"
-              element={
-                <MemberOnly
-                  title="자료게시판"
-                  body="스터디와 활동 자료를 파일로 주고받는 게시판입니다."
-                />
-              }
-            />
-
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/signup" element={<SignupPage />} />
-            <Route path="/password" element={<PasswordChangeNotReady />} />
-            <Route
-              path="/me"
-              element={
-                <NotReady
-                  title="내 정보"
-                  body="이메일과 이름, 역할을 보고 비밀번호를 바꾸거나 탈퇴하는 화면입니다."
-                />
-              }
-            />
-
-            <Route path="/admin/approvals" element={<ApprovalsPage />} />
-            <Route
-              path="/admin/members"
-              element={
-                <NotReady
-                  title="회원 관리"
-                  body="역할을 바꾸고 비밀번호를 초기화하는 화면입니다."
-                />
-              }
-            />
-
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          <Pages />
         </main>
       </AuthProvider>
     </BrowserRouter>

@@ -1,16 +1,21 @@
+import '../../styles/notice-view.css'
 /*
  * 공지 목록 화면 (#30).
  *
  * 누구나 본다. 로그인하지 않은 방문자에게도 목록과 글이 보인다 (board USER-STORIES 2절).
- * 운영진만 쓰는 글쓰기 버튼은 작성 화면과 함께 들어온다 (#33).
+ * 운영진과 관리자에게만 공지 작성 버튼을 표시한다.
  *
  * 주소에 페이지를 남긴다. 공지는 공개라 링크를 공유하고 검색에 노출되어야 한다
  * (docs/spec/DECISIONS.md D7). 보이는 번호와 같게 주소도 1부터 세고, 서버가 0부터 세므로
  * (4-2-3) 요청을 보낼 때만 하나를 뺀다.
  */
-import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
-import { toDateText } from '../../lib/date'
+import { useEffect, useEffectEvent, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { useReflow } from '../../lib/useReflow'
+import { NoticePoster } from '../../components/NoticePoster'
+
+import { BoardHeader } from '../../components/BoardHeader'
+import shell from '../../components/BoardShell.module.css'
 import { fetchNotices } from './api'
 import s from './board.module.css'
 import type { NoticePage } from './types'
@@ -33,8 +38,13 @@ type Loaded = {
   page: NoticePage | null // null = 못 받았다
 }
 
-export function NoticeListPage() {
+export function NoticeListPage({ revision = 0 }: { revision?: number }) {
   const [params, setParams] = useSearchParams()
+  const query = params.get('q') ?? ''
+  const visible = (currentPage: NoticePage) =>
+    currentPage.content.filter((n) =>
+      n.title.toLowerCase().includes(query.trim().toLowerCase()),
+    )
   const page = readPage(params.get('page'))
 
   // 같은 페이지를 다시 시도할 수 있게 횟수를 센다. 페이지만으로는 key가 그대로다.
@@ -44,12 +54,27 @@ export function NoticeListPage() {
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const current = loaded !== null && loaded.key === key ? loaded : null
 
+  const returnToLastPage = useEffectEvent((total: number) => {
+    const next = new URLSearchParams(params)
+    next.set('page', String(Math.max(1, total)))
+    setParams(next, { replace: true })
+  })
   // alive로 끊는 것은 빠르게 페이지를 넘길 때 늦게 온 응답이 뒤에 덮어쓰지 않게 하려는 것이다.
   useEffect(() => {
     let alive = true
     fetchNotices(page - 1)
       .then((result) => {
-        if (alive) setLoaded({ key, page: result })
+        if (!alive) return
+        if (
+          revision &&
+          page > 1 &&
+          !result.content.length &&
+          result.totalPages < page
+        ) {
+          returnToLastPage(result.totalPages)
+          return
+        }
+        setLoaded({ key, page: result })
       })
       .catch(() => {
         if (alive) setLoaded({ key, page: null })
@@ -57,23 +82,27 @@ export function NoticeListPage() {
     return () => {
       alive = false
     }
-  }, [key, page])
+  }, [key, page, revision])
 
   function goToPage(next: number) {
     setParams(next === 1 ? {} : { page: String(next) })
   }
 
   return (
-    <div className={s.page}>
-      <div className={s.head}>
-        <p className={s.label}>
-          <span className={s.dot} aria-hidden="true" />
-          NOTICE
-        </p>
-        <h1 className={s.title}>공지</h1>
+    <div className={s.listPage}>
+      <div className={shell.root + ' ' + shell.noticeHeader}>
+        <BoardHeader
+          title="공지"
+          query={query}
+          placeholder="현재 페이지 제목 검색"
+          onSearch={(value) => {
+            const next = new URLSearchParams(params)
+            if (value) next.set('q', value)
+            else next.delete('q')
+            setParams(next, { replace: true })
+          }}
+        />
       </div>
-
-      <p className={s.lead}>운영진이 올린 동아리 소식입니다.</p>
 
       {current === null ? (
         <p className={s.empty}>공지를 불러오는 중입니다.</p>
@@ -92,7 +121,10 @@ export function NoticeListPage() {
         </>
       ) : (
         <>
-          <NoticeTable notices={current.page.content} />
+          <NoticeTable
+            notices={visible(current.page)}
+            searching={!!query.trim()}
+          />
           <Pagination
             page={page}
             totalPages={current.page.totalPages}
@@ -104,35 +136,39 @@ export function NoticeListPage() {
   )
 }
 
-/* 게시판 표 (디자인 시스템 6-5). 760px보다 좁으면 줄 단위로 바뀐다 (4절). */
-function NoticeTable({ notices }: { notices: NoticePage['content'] }) {
-  if (notices.length === 0) {
-    return <p className={s.empty}>아직 공지가 없습니다.</p>
-  }
+function NoticeTable({
+  notices,
+  searching,
+}: {
+  notices: NoticePage['content']
+  searching: boolean
+}) {
+  const grid = useReflow<HTMLUListElement>(
+    '[data-id]',
+    notices.map((n) => n.id).join(','),
+  )
+  if (!notices.length)
+    return (
+      <p className={s.empty}>
+        {searching ? '일치하는 공지가 없습니다.' : '아직 공지가 없습니다.'}
+      </p>
+    )
   return (
-    <ul className={s.rows}>
-      {/* 머리글은 칸 이름을 알려 주는 장식이다. 줄 전체가 링크라 읽기 순서에서는 뺀다. */}
-      <li className={s.headRow} aria-hidden="true">
-        <span className={s.colTitle}>제목</span>
-        <span className={s.colAuthor}>작성자</span>
-        <span className={s.colDate}>작성일</span>
-      </li>
-      {notices.map((notice) => (
-        <li key={notice.id}>
-          {/* 줄 전체가 링크다. 제목만 누를 수 있게 하면 표에서 누를 자리를 찾아야 한다. */}
-          <Link className={s.row} to={`/notice/${notice.id}`}>
-            <span className={s.colTitle}>{notice.title}</span>
-            <span className={s.colAuthor}>{notice.author.name}</span>
-            <time className={s.colDate} dateTime={notice.createdAt}>
-              {toDateText(notice.createdAt)}
-            </time>
-          </Link>
+    <ul ref={grid} className={s.grid}>
+      {notices.map((notice, index) => (
+        <li
+          key={notice.id}
+          data-id={notice.id}
+          data-lead={index === 0 ? '' : undefined}
+        >
+          <NoticePoster notice={notice} items={notices}>
+            <small>{notice.author.name}</small>
+          </NoticePoster>
         </li>
       ))}
     </ul>
   )
 }
-
 /** 지금 페이지 주변만 보여 줄 번호. 양 끝에서는 보이는 개수를 유지한다. */
 function pageWindow(page: number, totalPages: number, span = 5): number[] {
   const start = Math.max(

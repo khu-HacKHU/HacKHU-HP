@@ -162,3 +162,20 @@ test('목록을 못 불러오면 안내와 다시 시도 버튼이 보인다', a
   expect(await screen.findByRole('alert')).toBeDefined()
   expect(screen.getByRole('button', { name: '다시 시도' })).toBeDefined()
 })
+
+test('검색은 현재 페이지에서 제목의 대소문자를 구분하지 않고 필터링한다', async () => {
+  const fetch = stubFetch(
+    page({ content: [notice(17, 'CTF 팀 모집'), notice(18, '세미나')] }),
+  )
+  renderList()
+  await screen.findByText('세미나')
+  const search = screen.getByRole('searchbox')
+  fireEvent.change(search, { target: { value: 'ctf' } })
+  expect(screen.getByText('CTF 팀 모집')).toBeDefined()
+  expect(screen.queryByText('세미나')).toBeNull()
+  fireEvent.change(search, { target: { value: '없는 제목' } })
+  expect(screen.getByText('일치하는 공지가 없습니다.')).toBeDefined()
+  fireEvent.change(search, { target: { value: '' } })
+  expect(screen.getByText('세미나')).toBeDefined()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
