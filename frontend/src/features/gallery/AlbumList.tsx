@@ -1,33 +1,88 @@
+import { useEffect, useRef } from 'react'
+import { AlbumImage } from '../../components/AlbumImage'
+import type { AlbumSummary, AlbumDetail } from './types'
 import { AlbumCard } from './AlbumCard'
 import s from './gallery.module.css'
-import type { AlbumSummary } from './types'
-
-// 이 컴포넌트가 받는 props의 모양
-type AlbumListProps = {
+type Props = {
   albums: AlbumSummary[]
-  onSelect: (id: number) => void
+  details?: Record<number, AlbumDetail>
+  flat?: boolean
+  preview?: (id: number) => void
+  onSelect: (id: number, index?: number) => void
   disabled?: boolean
 }
-
-// 앨범 목록. 앨범이 없으면 빈 목록 안내를 보여 준다 (#37 완료 조건)
 export function AlbumList({
   albums,
+  details = {},
+  flat = false,
+  preview,
   onSelect,
-  disabled = false,
-}: AlbumListProps) {
-  if (albums.length === 0) {
-    return <p>아직 올라온 앨범이 없어요.</p>
-  }
+  disabled,
+}: Props) {
+  const list = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    if (!preview || !list.current) return
+    const targets = list.current.querySelectorAll<HTMLElement>('[data-origin]')
+    if (flat || typeof IntersectionObserver === 'undefined') {
+      targets.forEach((el, i) => {
+        if (albums[i].photoCount > 1) preview(Number(el.dataset.origin))
+      })
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries)
+          if (e.isIntersecting) {
+            preview(Number((e.target as HTMLElement).dataset.origin))
+            observer.unobserve(e.target)
+          }
+      },
+      { rootMargin: '220px' },
+    )
+    targets.forEach((el, i) => {
+      if (albums[i].photoCount > 1) observer.observe(el)
+    })
+    return () => observer.disconnect()
+  }, [albums, flat, preview])
+  if (!albums.length)
+    return <p className={s.empty}>아직 올라온 앨범이 없어요.</p>
   return (
-    <ul className={s.albumGrid}>
-      {albums.map((album) => (
-        <AlbumCard
-          key={album.id}
-          album={album}
-          onSelect={onSelect}
-          disabled={disabled}
-        />
-      ))}
+    <ul ref={list} className={flat ? s.flat : s.grid}>
+      {albums.map((a) =>
+        flat ? (
+          <li key={a.id} data-origin={a.id}>
+            {(details[a.id]?.photos.length
+              ? details[a.id].photos
+              : [{ id: 0, url: a.coverPhotoUrl }]
+            ).map((p, i) => (
+              <button
+                key={p.id}
+                aria-haspopup="dialog"
+                disabled={disabled}
+                className={s.tile}
+                data-index={i}
+                data-photo=""
+                onClick={() => onSelect(a.id, i)}
+              >
+                <AlbumImage
+                  src={p.url}
+                  alt={a.title + ' ' + (i + 1) + '번째 사진'}
+                  loading="lazy"
+                  fallback={<span>{a.title} 열기</span>}
+                />
+              </button>
+            ))}
+          </li>
+        ) : (
+          <AlbumCard
+            key={a.id}
+            album={a}
+            detail={details[a.id]}
+            onSelect={onSelect}
+            disabled={disabled}
+          />
+        ),
+      )}
     </ul>
   )
 }

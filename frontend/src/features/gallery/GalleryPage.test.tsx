@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { GalleryPage } from './GalleryPage'
 
@@ -47,7 +48,11 @@ test('목록을 불러와 보여 주고, 앨범을 누르면 상세가 보인다
     .mockResolvedValueOnce(jsonResponse(detailBody))
   vi.stubGlobal('fetch', fetchMock)
 
-  render(<GalleryPage />)
+  render(
+    <MemoryRouter>
+      <GalleryPage />
+    </MemoryRouter>,
+  )
 
   fireEvent.click(
     await screen.findByRole('button', { name: /10월 정기 세미나/ }),
@@ -85,7 +90,11 @@ test('없는 앨범이면 안내가 보이고 목록은 그대로 남는다', as
       ),
   )
 
-  render(<GalleryPage />)
+  render(
+    <MemoryRouter>
+      <GalleryPage />
+    </MemoryRouter>,
+  )
   fireEvent.click(
     await screen.findByRole('button', { name: /10월 정기 세미나/ }),
   )
@@ -104,7 +113,11 @@ test('목록을 못 불러오면 다시 시도할 수 있다', async () => {
     .mockResolvedValueOnce(jsonResponse(listBody))
   vi.stubGlobal('fetch', fetchMock)
 
-  render(<GalleryPage />)
+  render(
+    <MemoryRouter>
+      <GalleryPage />
+    </MemoryRouter>,
+  )
 
   expect((await screen.findByRole('alert')).textContent).toBe(
     '앨범 목록을 불러오지 못했어요.',
@@ -132,7 +145,11 @@ test('상세를 불러오는 동안 안내가 보이고 다른 앨범을 누를 
       ),
   )
 
-  render(<GalleryPage />)
+  render(
+    <MemoryRouter>
+      <GalleryPage />
+    </MemoryRouter>,
+  )
   const card = await screen.findByRole('button', { name: /10월 정기 세미나/ })
   fireEvent.click(card)
 
@@ -151,7 +168,11 @@ test('앨범을 지우면 목록에서 바로 사라진다', async () => {
     .mockResolvedValueOnce(new Response(null, { status: 204 }))
   vi.stubGlobal('fetch', fetchMock)
 
-  render(<GalleryPage />)
+  render(
+    <MemoryRouter>
+      <GalleryPage />
+    </MemoryRouter>,
+  )
   fireEvent.click(
     await screen.findByRole('button', { name: /10월 정기 세미나/ }),
   )
@@ -182,7 +203,11 @@ test('권한이 없으면 안내가 보이고 상세에 남는다', async () => 
       ),
   )
 
-  render(<GalleryPage />)
+  render(
+    <MemoryRouter>
+      <GalleryPage />
+    </MemoryRouter>,
+  )
   fireEvent.click(
     await screen.findByRole('button', { name: /10월 정기 세미나/ }),
   )
@@ -210,7 +235,11 @@ test('승인 대기로 내려가 403 FORBIDDEN이면 권한 안내가 보인다'
       ),
   )
 
-  render(<GalleryPage />)
+  render(
+    <MemoryRouter>
+      <GalleryPage />
+    </MemoryRouter>,
+  )
   fireEvent.click(
     await screen.findByRole('button', { name: /10월 정기 세미나/ }),
   )
@@ -220,4 +249,103 @@ test('승인 대기로 내려가 403 FORBIDDEN이면 권한 안내가 보인다'
   expect((await screen.findByRole('alert')).textContent).toBe(
     '이 앨범을 지울 권한이 없어요.',
   )
+})
+
+test('홈 앨범 링크를 직접 열고 목록으로 돌아간다', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(listBody))
+      .mockResolvedValueOnce(jsonResponse(detailBody)),
+  )
+  render(
+    <MemoryRouter initialEntries={['/gallery?album=12']}>
+      <GalleryPage />
+    </MemoryRouter>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: '목록으로' }))
+  expect(
+    await screen.findByRole('button', { name: /10월 정기 세미나/ }),
+  ).toBeDefined()
+})
+test('회원이 아닌 방문자도 앨범을 찾아 개별 사진으로 전환한다', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse(listBody)))
+  render(
+    <MemoryRouter>
+      <GalleryPage />
+    </MemoryRouter>,
+  )
+  await screen.findByRole('button', { name: /10월 정기 세미나/ })
+  expect(screen.queryByRole('button', { name: '사진 올리기' })).toBeNull()
+  fireEvent.change(screen.getByRole('searchbox'), {
+    target: { value: '없는 앨범' },
+  })
+  expect(screen.getByText('일치하는 앨범이 없습니다.')).toBeDefined()
+  fireEvent.change(screen.getByRole('searchbox'), {
+    target: { value: '세미나' },
+  })
+  fireEvent.click(screen.getByRole('button', { name: '사진' }))
+  expect(
+    screen.getByRole('button', { name: '10월 정기 세미나 1번째 사진' }),
+  ).toBeDefined()
+})
+
+test('오래 열린 탭은 앨범 위치를 유지하며 표지와 상세 주소를 갱신한다', async () => {
+  const clock = vi.spyOn(Date, 'now')
+  const fetchMock = vi.fn(async (url: string) => {
+    const fresh = Date.now() > start + 60 * 60 * 1000
+    if (url.endsWith('/12'))
+      return jsonResponse(
+        fresh
+          ? {
+              ...detailBody,
+              photos: [
+                { ...detailBody.photos[0], url: 'https://example.com/new.jpg' },
+              ],
+            }
+          : detailBody,
+      )
+    return jsonResponse(
+      fresh
+        ? {
+            ...listBody,
+            content: [
+              {
+                ...listBody.content[0],
+                coverPhotoUrl: 'https://example.com/cover.jpg',
+              },
+            ],
+          }
+        : listBody,
+    )
+  })
+  const start = Date.now()
+  vi.stubGlobal('fetch', fetchMock)
+  try {
+    const { container } = render(
+      <MemoryRouter>
+        <GalleryPage />
+      </MemoryRouter>,
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: /10월 정기 세미나/ }),
+    )
+    await screen.findByRole('button', { name: '목록으로' })
+    fireEvent.focus(window)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    clock.mockReturnValue(start + 61 * 60 * 1000)
+    fireEvent.focus(window)
+    await waitFor(() => {
+      expect(
+        container.querySelector('img[src="https://example.com/new.jpg"]'),
+      ).toBeTruthy()
+      expect(
+        container.querySelector('img[src="https://example.com/cover.jpg"]'),
+      ).toBeTruthy()
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  } finally {
+    clock.mockRestore()
+  }
 })
