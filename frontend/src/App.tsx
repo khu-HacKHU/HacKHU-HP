@@ -21,10 +21,6 @@ import { AboutPage } from './features/home/AboutPage'
 import { HomePage } from './features/home/HomePage'
 import './styles/tokens.css'
 
-const ProfilePage = lazy(async () => ({
-  default: (await import('./features/auth/ProfilePage')).ProfilePage,
-}))
-
 function App() {
   return (
     <BrowserRouter>
@@ -111,5 +107,9 @@ function NotFound() {
     </p>
   )
 }
+
+const ProfilePage = lazy(async () => ({
+  default: (await import('./features/auth/ProfilePage')).ProfilePage,
+}))
 
 export default App
