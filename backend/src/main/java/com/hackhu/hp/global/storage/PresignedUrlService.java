@@ -29,6 +29,14 @@ public class PresignedUrlService {
         this.bucket = bucket;
     }
 
+    public URL presignPhoto(String objectKey, Duration expiry) {
+        return presigner
+                .presignGetObject(request ->
+                        request.signatureDuration(expiry)
+                                .getObjectRequest(object -> object.bucket(bucket).key(objectKey)))
+                .url();
+    }
+
     public URL presignPut(String objectKey, String contentType, long sizeBytes, Duration expiry) {
         PutObjectRequest objectRequest =
                 PutObjectRequest.builder()
