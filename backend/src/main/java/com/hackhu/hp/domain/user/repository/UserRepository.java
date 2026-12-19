@@ -228,4 +228,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
             @Param("id") long id,
             @Param("newRole") Role newRole,
             @Param("expectedRoles") Collection<Role> expectedRoles);
+
+    @org.springframework.data.jpa.repository.Lock(
+            jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query(
+            "select u from User u where u.id in (:actor, :target) and u.withdrawnAt is null order by u.id")
+    List<User> lockResetParticipants(@Param("actor") long actor, @Param("target") long target);
 }

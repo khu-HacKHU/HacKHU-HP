@@ -93,4 +93,11 @@ public class User {
         user.mustChangePassword = true;
         return user;
     }
+
+    public void issueTemporaryPassword(String hash, Instant expiresAt) {
+        passwordHash = hash;
+        mustChangePassword = true;
+        tempPasswordExpiresAt = expiresAt;
+        tempPasswordUsedAt = null;
+    }
 }
