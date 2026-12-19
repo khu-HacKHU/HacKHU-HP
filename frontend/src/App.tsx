@@ -7,7 +7,8 @@
  */
 import { BrowserRouter, Link, Route, Routes } from 'react-router'
 import { Header } from './components/Header'
-import { MemberOnly, NotReady } from './components/Placeholder'
+import styles from './components/Placeholder.module.css'
+import { MemberOnly } from './components/Placeholder'
 import { PendingNotice } from './components/PendingNotice'
 import { AuthProvider } from './components/AuthProvider'
 import { RequiredChange } from './features/auth/RequiredChange'
@@ -72,7 +73,7 @@ function App() {
 
             <Route path="/admin/approvals" element={<ApprovalsPage />} />
             <Route path="/admin/members" element={<ApprovalsPage />} />
-            <Route path="*" element={<NotFound />} />
+            <Route path="*" element={<NotReady />} />
           </Routes>
         </main>
       </AuthProvider>
@@ -80,11 +81,23 @@ function App() {
   )
 }
 
-function NotFound() {
+function NotReady({
+  title = '404',
+  body = '없는 주소입니다.',
+}: {
+  title?: string
+  body?: string
+}) {
   return (
-    <p>
-      없는 주소입니다. <Link to="/">첫 화면으로</Link>
-    </p>
+    <section className={styles.page}>
+      <div className={styles.card}>
+        <h1 className={styles.title}>{title}</h1>
+        <p className={styles.body}>{body}</p>
+        <Link className={styles.button} to="/">
+          첫 화면으로
+        </Link>
+      </div>
+    </section>
   )
 }
 
