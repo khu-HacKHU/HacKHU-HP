@@ -12,7 +12,7 @@ import { PendingNotice } from './components/PendingNotice'
 import { AuthProvider } from './components/AuthProvider'
 import { ApprovalsPage } from './features/auth/ApprovalsPage'
 import { LoginPage } from './features/auth/LoginPage'
-import { ProfilePage } from './features/auth/ProfilePage'
+import { lazy, Suspense } from 'react'
 import { SignupPage } from './features/auth/SignupPage'
 import { NoticeDetailPage } from './features/board/NoticeDetailPage'
 import { NoticeListPage } from './features/board/NoticeListPage'
@@ -20,6 +20,10 @@ import { GalleryPage } from './features/gallery/GalleryPage'
 import { AboutPage } from './features/home/AboutPage'
 import { HomePage } from './features/home/HomePage'
 import './styles/tokens.css'
+
+const ProfilePage = lazy(async () => ({
+  default: (await import('./features/auth/ProfilePage')).ProfilePage,
+}))
 
 function App() {
   return (
@@ -60,7 +64,16 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/signup" element={<SignupPage />} />
             <Route path="/password" element={<PasswordChangeNotReady />} />
-            <Route path="/me" element={<ProfilePage />} />
+            <Route
+              path="/me"
+              element={
+                <Suspense
+                  fallback={<p role="status">내 정보를 불러오는 중입니다.</p>}
+                >
+                  <ProfilePage />
+                </Suspense>
+              }
+            />
 
             <Route path="/admin/approvals" element={<ApprovalsPage />} />
             <Route
