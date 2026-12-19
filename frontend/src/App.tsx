@@ -11,10 +11,12 @@ import { MemberOnly, NotReady } from './components/Placeholder'
 import { PendingNotice } from './components/PendingNotice'
 import { AuthProvider } from './components/AuthProvider'
 import { ApprovalsPage } from './features/auth/ApprovalsPage'
+import { MemberBoard } from './features/board/MemberBoard'
 import { LoginPage } from './features/auth/LoginPage'
 import { SignupPage } from './features/auth/SignupPage'
 import { NoticeDetailPage } from './features/board/NoticeDetailPage'
 import { NoticeListPage } from './features/board/NoticeListPage'
+import { Library } from './features/board/Library'
 import { GalleryPage } from './features/gallery/GalleryPage'
 import { AboutPage } from './features/home/AboutPage'
 import { HomePage } from './features/home/HomePage'
@@ -52,7 +54,9 @@ function App() {
                 <MemberOnly
                   title="자료게시판"
                   body="스터디와 활동 자료를 파일로 주고받는 게시판입니다."
-                />
+                >
+                  <MemberBoard section="ARCHIVE" view={Library} />
+                </MemberOnly>
               }
             />
 
