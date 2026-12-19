@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 166 24">
+<title>White Hacker</title>
+<g transform="translate(5 1) skewX(-13)" fill="none" stroke="#dbbcff" stroke-width="3.2" stroke-linejoin="bevel">
+<path d="M1 1v17h2l6-12 4 12h2l4-17M23 1v18m0-9 3-4h4l2 2v11M37 6v13m0-18v3M44 2v14l2 2h5M40 7h11M54 12h10V9l-3-3h-4l-3 3v6l3 3h7"/>
+<path stroke="#faf6ff" d="M75 1v18M87 1v18M75 10h12M92 6h7l2 2v11m0-8h-7l-2 2v3l2 2h4l3-3M115 6h-7l-3 3v6l3 3h7M119 1v18m10-13-10 8m5-4 6 9M133 12h10V9l-3-3h-4l-3 3v6l3 3h7M148 5v14m0-9 4-4h5"/>
+</g></svg>

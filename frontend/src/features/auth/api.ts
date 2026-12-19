@@ -4,7 +4,12 @@
  * 공통 처리는 src/lib/api.ts의 request가 한다.
  */
 import { request } from '../../lib/api'
-import { clearSession, setSession, type AuthUser } from '../../lib/session'
+import {
+  clearSession,
+  getSession,
+  setSession,
+  type AuthUser,
+} from '../../lib/session'
 
 export type SignupInput = {
   email: string
@@ -116,4 +121,39 @@ export function rejectUser(userId: number): Promise<void> {
   return request<void>(`/api/v1/admin/users/${userId}/reject`, {
     method: 'POST',
   })
+}
+
+const mePath = '/api/v1/users/me'
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+) {
+  const token = await request<TokenResponse>(mePath + '/password', {
+    method: 'PUT',
+    body: { currentPassword, newPassword },
+  })
+  // 응답을 기다리는 동안 로그아웃했거나 다른 계정으로 전환했다면 덮어쓰지 않는다.
+  if (getSession()?.user.id === token.user.id)
+    setSession({ user: token.user, accessToken: token.accessToken })
+  return token.user
+}
+
+export type AssignableRole = Exclude<AdminUser['role'], 'PENDING'>
+export function resetMemberPassword(id: number) {
+  return request<{ temporaryPassword: string; expiresAt: string }>(
+    '/api/v1/admin/users/' + id + '/temporary-password',
+    { method: 'POST' },
+  )
+}
+
+// 서버 목록을 모두 받은 뒤에만 검색과 전체 선택을 허용한다.
+export async function adminDirectory(pending: boolean, signal: AbortSignal) {
+  const rows = new Map<number, AdminUser>()
+  let page = 0
+  while (!signal.aborted) {
+    const data = await fetchAdminUsers(pending ? 'PENDING' : null, page)
+    for (const u of data.content) rows.set(u.id, u)
+    if (++page >= data.totalPages || !data.content.length) break
+  }
+  return Array.from(rows.values())
 }
