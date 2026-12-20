@@ -9,7 +9,13 @@ import '../../styles/notice-view.css'
  * (docs/spec/DECISIONS.md D7). 보이는 번호와 같게 주소도 1부터 세고, 서버가 0부터 세므로
  * (4-2-3) 요청을 보낼 때만 하나를 뺀다.
  */
-import { useEffect, useEffectEvent, useState } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useReflow } from '../../lib/useReflow'
 import { NoticePoster } from '../../components/NoticePoster'
@@ -52,6 +58,8 @@ export function NoticeListPage({
   const { session, restoring } = useAuth()
   const navigate = useNavigate()
   const canWrite = canWriteNotice(session?.user ?? null)
+  const list = useRef<HTMLDivElement>(null)
+  const [published, setPublished] = useState<number | null>(null)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Draft>({
     title: '',
@@ -102,14 +110,57 @@ export function NoticeListPage({
     }
   }, [key, page, revision])
 
+  // 다른 글이 동시에 올라와도 서버가 돌려준 글의 표지에서만 펼친다.
+  useLayoutEffect(() => {
+    if (published === null) return
+    const cancel = () => setPublished(null)
+    window.addEventListener('pointerdown', cancel, true)
+    window.addEventListener('keydown', cancel, true)
+    let animation: Animation | undefined
+    let active = true
+    if (current && page === 1 && !creating && !query) {
+      const poster = list.current?.querySelector<HTMLAnchorElement>(
+        'a[data-post="' + published + '"]',
+      )
+      if (poster) {
+        poster.scrollIntoView?.({ block: 'nearest', behavior: 'instant' })
+        if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+          animation = poster.animate?.(
+            [
+              { opacity: 0, transform: 'translateY(12px) scale(.975)' },
+              { opacity: 1, transform: 'none' },
+            ],
+            { duration: 340, easing: 'cubic-bezier(.22,.75,.18,1)' },
+          )
+        }
+      }
+      // 포스터 링크의 진입 경로와 닫을 때의 초점 복귀를 그대로 사용한다.
+      const open = () => {
+        if (!active) return
+        setPublished(null)
+        if (poster) poster.click()
+        else void navigate('/notice/' + published)
+      }
+      if (animation) void animation.finished.then(open, open)
+      else queueMicrotask(open)
+    }
+    return () => {
+      active = false
+      animation?.cancel()
+      window.removeEventListener('pointerdown', cancel, true)
+      window.removeEventListener('keydown', cancel, true)
+    }
+  }, [published, current, page, creating, query, navigate])
+
   function goToPage(next: number) {
     setParams(next === 1 ? {} : { page: String(next) })
   }
 
+  const displayed = current ?? (published ? loaded : null)
   if (creating && !restoring && !canWrite)
     return <Navigate replace to="/notice" />
   return (
-    <div className={s.listPage}>
+    <div ref={list} className={s.listPage}>
       <div className={m.root + ' ' + shell.noticeHeader}>
         <BoardHeader
           title="공지"
@@ -138,20 +189,18 @@ export function NoticeListPage({
             done={(saved) => {
               setDraft({ title: '', content: '' })
               setEditing(false)
-              if (creating && saved) {
-                void navigate(`/notice/${saved.id}`, { replace: true })
-                return
-              }
-              goToPage(1)
+              setPublished(saved.id)
+              if (creating || params.size)
+                void navigate('/notice', { replace: true })
               setAttempt((n) => n + 1)
             }}
           />
         )}
       </div>
 
-      {current === null ? (
+      {displayed === null ? (
         <p className={s.empty}>공지를 불러오는 중입니다.</p>
-      ) : current.page === null ? (
+      ) : displayed.page === null ? (
         <>
           <p className={s.warning} role="alert">
             공지를 불러오지 못했습니다.
@@ -166,13 +215,15 @@ export function NoticeListPage({
         </>
       ) : (
         <>
+          {/* 새 목록에선 기존 표지의 이동과 새 글의 펼침을 겹치지 않는다. */}
           <NoticeTable
-            notices={visible(current.page)}
+            key={displayed.key}
+            notices={visible(displayed.page)}
             searching={!!query.trim()}
           />
           <Pagination
             page={page}
-            totalPages={current.page.totalPages}
+            totalPages={displayed.page.totalPages}
             onChange={goToPage}
           />
         </>

@@ -4,6 +4,9 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { NoticeListPage } from './NoticeListPage'
 import type { NoticePage } from './types'
 
+vi.mock('../../components/Modal', () => ({
+  Modal: ({ children }: { children: React.ReactNode }) => children,
+}))
 const auth = vi.hoisted(() => ({ role: null as string | null }))
 test('비회원이 공지 작성 주소를 열면 공개 목록으로 이동한다', async () => {
   stubFetch(page())
@@ -214,3 +217,43 @@ test('검색은 현재 페이지에서 제목의 대소문자를 구분하지 �
   expect(screen.getByText('세미나')).toBeDefined()
   expect(fetch).toHaveBeenCalledTimes(1)
 })
+
+test.each(['/notice?q=기존', '/notice/new'])(
+  '등록한 공지의 ID로만 펼친다 (%s)',
+  async (url) => {
+    auth.role = 'STAFF'
+    const saved = notice(43, '새 공지')
+    let posted = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url, init) => {
+        if (init?.method === 'POST') {
+          posted = true
+          return Response.json({ ...saved, content: '내용' })
+        }
+        return Response.json(
+          posted ? page({ content: [notice(44, '다른 공지'), saved] }) : page(),
+        )
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/notice" element={<NoticeListPage />} />
+          <Route path="/notice/new" element={<NoticeListPage creating />} />
+          <Route path="/notice/43" element={<p>새 공지 열림</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    if (url !== '/notice/new')
+      fireEvent.click(screen.getByRole('button', { name: '공지 작성' }))
+    fireEvent.change(screen.getByLabelText('제목'), {
+      target: { value: saved.title },
+    })
+    fireEvent.change(screen.getByLabelText('본문'), {
+      target: { value: '내용' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '게시하기' }))
+    expect(await screen.findByText('새 공지 열림')).toBeDefined()
+  },
+)
