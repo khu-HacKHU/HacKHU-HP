@@ -13,6 +13,7 @@ import { BoardHeader } from '../../components/BoardHeader'
 import board from '../../components/BoardShell.module.css'
 import { AlbumDetailView } from './AlbumDetailView'
 import { AlbumList } from './AlbumList'
+import { AlbumEditor } from './AlbumEditor'
 import { ApiError, deleteAlbum, fetchAlbum, fetchAlbums } from './api'
 import s from './gallery.module.css'
 import type { AlbumDetail, AlbumSummary } from './types'
@@ -23,10 +24,15 @@ const REFRESH_MS = 55 * 60 * 1000
 export function GalleryPage() {
   const auth = useContext(AuthContext)
   const user = auth?.session?.user
-  return <Gallery key={user ? user.id + user.role : 'guest'} />
+  return (
+    <Gallery
+      key={user ? user.id + user.role : 'guest'}
+      canUpload={!!user && user.role !== 'PENDING'}
+    />
+  )
 }
 
-function Gallery() {
+function Gallery({ canUpload }: { canUpload: boolean }) {
   const [albums, setAlbums] = useState<AlbumSummary[]>([])
   const [details, setDetails] = useState<Record<number, AlbumDetail>>({})
   const [error, warn] = useState('')
@@ -34,6 +40,7 @@ function Gallery() {
   const [loading, load] = useState(true)
   const [revision, refresh] = useState(0)
   const [deleting, setDeleting] = useState(false)
+  const [editing, edit] = useState(false)
   const [query, search] = useState('')
   const [year, filter] = useState('전체')
   const [flat, view] = useState(false)
@@ -282,7 +289,24 @@ function Gallery() {
           query={query}
           placeholder="앨범 제목 검색"
           onSearch={search}
+          action={
+            canUpload
+              ? { label: '사진 올리기', open: () => edit(true) }
+              : undefined
+          }
         />
+        {editing && canUpload && (
+          <AlbumEditor
+            close={() => edit(false)}
+            done={() => {
+              edit(false)
+              filter('전체')
+              view(false)
+              search('')
+              reload()
+            }}
+          />
+        )}
       </div>
       <div className={s.tools}>
         <div className={s.years}>
