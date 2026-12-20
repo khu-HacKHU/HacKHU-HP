@@ -67,7 +67,9 @@ export function AccountActions({
   email,
   onChanged,
   required = false,
+  admin = false,
 }: {
+  admin?: boolean
   required?: boolean
   email: string
   onChanged: () => void
@@ -240,6 +242,13 @@ export function AccountActions({
         <p id="withdraw-warning" className={s.warning}>
           이름과 이메일이 삭제되며 복구할 수 없어요. 작성한 글과 앨범은 ‘탈퇴한
           회원’으로 남아요.
+          {admin && (
+            <strong>
+              {' '}
+              관리자가 본인 한 명뿐이면 탈퇴할 수 없어요. 먼저 다른 회원을
+              관리자로 지정해 주세요.
+            </strong>
+          )}
         </p>
         <form
           key={dialogVersion}

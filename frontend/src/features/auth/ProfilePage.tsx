@@ -119,7 +119,11 @@ function ProfileDetails({ id }: { id: number }) {
             </dd>
           </div>
         </dl>
-        <AccountActions email={email} onChanged={() => setFlipped(false)} />
+        <AccountActions
+          admin={role === 'ADMIN'}
+          email={email}
+          onChanged={() => setFlipped(false)}
+        />
       </section>
     </div>
   )

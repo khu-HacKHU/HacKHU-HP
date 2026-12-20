@@ -55,6 +55,10 @@ test.each(['MEMBER', 'STAFF', 'ADMIN'] as const)(
   '%s 회원증에는 White Hacker가 보인다',
   async (role) => {
     setup(role)
+    await screen.findByRole('button', { name: '회원 탈퇴' })
+    expect(!!screen.queryByText(/관리자가 본인 한 명뿐이면/)).toBe(
+      role === 'ADMIN',
+    )
     expect(await screen.findByAltText('White Hacker')).toBeDefined()
     expect(screen.getByText('2026년 3월 9일')).toBeDefined()
     fireEvent.click(screen.getByText('회원증 뒷면 보기'))
