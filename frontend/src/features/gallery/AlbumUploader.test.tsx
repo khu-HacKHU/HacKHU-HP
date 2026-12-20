@@ -74,15 +74,15 @@ vi.mock('../../components/Modal', () => ({
   Modal: ({ children }: { children: React.ReactNode }) => children,
 }))
 function fillAndSubmit() {
+  const close = vi.fn()
   vi.stubGlobal(
-    'URL',
-    class extends URL {
-      static createObjectURL() {
-        return 'blob:preview'
-      }
-      static revokeObjectURL() {}
-    },
+    'createImageBitmap',
+    vi.fn().mockResolvedValue({ width: 300, height: 200, close }),
   )
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    clearRect: vi.fn(),
+    drawImage: vi.fn(),
+  } as unknown as CanvasRenderingContext2D)
   fireEvent.change(screen.getByLabelText('앨범 제목'), {
     target: { value: '세미나' },
   })
@@ -93,9 +93,11 @@ function fillAndSubmit() {
     target: { files: photos },
   })
   fireEvent.click(screen.getByRole('button', { name: '앨범 만들기' }))
+  return close
 }
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   clearSession()
 })
@@ -116,8 +118,8 @@ test('로그인했으면 서버 요청에만 토큰을 붙이고 S3 요청에는
   const onUploaded = vi.fn()
   render(<AlbumEditor done={onUploaded} close={vi.fn()} />)
 
-  fillAndSubmit()
-
+  const close = fillAndSubmit()
+  await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(photos.length))
   await vi.waitFor(() => expect(onUploaded).toHaveBeenCalledWith(createdBody))
   const calls = fetchMock.mock.calls as [string, RequestInit][]
   const authOf = ([, init]: [string, RequestInit]) =>

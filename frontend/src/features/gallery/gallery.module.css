@@ -328,7 +328,7 @@ li:nth-child(even) .front {
   overflow: auto;
 }
 .strip button,
-.editor .strip img {
+.editor .strip canvas {
   position: relative;
   width: 72px;
   aspect-ratio: 1.5;
@@ -336,7 +336,7 @@ li:nth-child(even) .front {
   opacity: 0.55;
 }
 .strip [aria-pressed='true'],
-.editor .strip img {
+.editor .strip canvas {
   opacity: 1;
 }
 .strip [aria-pressed='true'] {
