@@ -8,13 +8,17 @@ import { PageMessage } from '../../components/Placeholder'
  * (board backend 4-2, docs/security/secure-coding.md 4절, CWE-79).
  */
 import { useEffect, useState } from 'react'
-import { Link, useParams, useLocation } from 'react-router'
+import { useAuth } from '../../lib/useAuth'
+import { canEditNotice } from './permissions'
+import { NoticeEditor, Confirm } from './NoticeEditor'
+import m from './NoticeEditor.module.css'
+import { Link, useNavigate, useParams, useLocation } from 'react-router'
 import { NoticeReader } from './NoticeReader'
 import { posterImage } from '../../lib/poster'
 import { NoticeCover } from '../../components/NoticePoster'
 import { ApiError } from '../../lib/api'
 import { toDateText } from '../../lib/date'
-import { fetchNotice } from './api'
+import { fetchNotice, deleteNotice } from './api'
 import s from './board.module.css'
 import { isEdited, type Notice } from './types'
 
@@ -37,7 +41,21 @@ type Loaded = {
   result: Notice | 'missing' | 'failed'
 }
 
-export function NoticeDetailPage({ overlay = false }: { overlay?: boolean }) {
+export function NoticeDetailPage({
+  overlay = false,
+  editing = false,
+  changed,
+}: {
+  overlay?: boolean
+  editing?: boolean
+  changed?: () => void
+}) {
+  const { session, restoring } = useAuth()
+  const navigate = useNavigate()
+  const [modal, open] = useState<{
+    id: number
+    mode: 'edit' | 'delete'
+  } | null>(null)
   const location = useLocation()
   const page = location.state?.page
   const listUrl =
@@ -67,10 +85,72 @@ export function NoticeDetailPage({ overlay = false }: { overlay?: boolean }) {
     }
   }, [noticeId])
 
+  const post = result && typeof result === 'object' ? result : null
+  const canManage = post && canEditNotice(session?.user ?? null, post.author.id)
+  const actions = canManage && (
+    <div className={s.manage}>
+      <button onClick={() => open({ id: post.id, mode: 'edit' })}>수정</button>
+      <button onClick={() => open({ id: post.id, mode: 'delete' })}>
+        삭제
+      </button>
+    </div>
+  )
+  if (editing && post && !restoring && !canManage)
+    return <Dead message="이 공지를 고칠 권한이 없습니다." />
+  function closeEditor() {
+    open(null)
+    if (editing) void navigate(`/notice/${noticeId}`, { replace: true })
+  }
+  const editor = canManage && (editing || modal?.id === post.id) && (
+    <div className={m.root}>
+      {editing || modal?.mode === 'edit' ? (
+        <NoticeEditor
+          item={post}
+          draft={{ title: '', content: '' }}
+          close={closeEditor}
+          done={(saved) => {
+            if (!saved) return
+            setLoaded({ id: saved.id, result: saved })
+            closeEditor()
+            changed?.()
+            if (overlay) {
+              const entry = location.state
+              void navigate(location.pathname, {
+                replace: true,
+                state: {
+                  ...entry,
+                  items: entry.items?.map((i: { id: number }) =>
+                    i.id === saved.id ? { ...i, title: saved.title } : i,
+                  ),
+                },
+              })
+            }
+          }}
+        />
+      ) : (
+        <Confirm
+          title={post.title}
+          close={() => open(null)}
+          remove={async () => {
+            await deleteNotice(post.id)
+            changed?.()
+            if (overlay) void navigate(-1)
+            else void navigate(listUrl, { replace: true })
+          }}
+        />
+      )}
+    </div>
+  )
   if (overlay && noticeId)
     return (
       <>
-        <NoticeReader id={noticeId} result={result} entry={location.state} />
+        <NoticeReader
+          id={noticeId}
+          result={result}
+          entry={location.state}
+          actions={actions}
+        />
+        {editor}
       </>
     )
   // 주소가 글 번호 모양이 아니면 서버에 묻지 않는다. 없는 글과 같은 화면을 보여 준다.
@@ -113,7 +193,8 @@ export function NoticeDetailPage({ overlay = false }: { overlay?: boolean }) {
                 alt={result.title + ' 포스터'}
               />
             )}
-
+            {actions}
+            {editor}
             <div className={s.content}>{result.content}</div>
           </>
         )}

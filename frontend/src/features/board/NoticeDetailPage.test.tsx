@@ -4,6 +4,10 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { NoticeDetailPage } from './NoticeDetailPage'
 import type { Notice } from './types'
 
+const auth = vi.hoisted(() => ({
+  session: null as { user: { id: number; role: string } } | null,
+}))
+vi.mock('../../lib/useAuth', () => ({ useAuth: () => auth }))
 const detail: Notice = {
   id: 42,
   title: '11월 정기 세미나 안내',
@@ -45,7 +49,27 @@ function renderDetail(path = '/notice/42') {
 }
 
 beforeEach(() => {
+  auth.session = null
   vi.unstubAllGlobals()
+})
+
+test('다른 운영진의 공지 수정 주소에서는 편집기를 열지 않는다', async () => {
+  auth.session = { user: { id: 8, role: 'STAFF' } }
+  stubFetch(detail)
+  render(
+    <MemoryRouter initialEntries={['/notice/42/edit']}>
+      <Routes>
+        <Route
+          path="/notice/:noticeId/edit"
+          element={<NoticeDetailPage editing />}
+        />
+      </Routes>
+    </MemoryRouter>,
+  )
+  expect(
+    await screen.findByText('이 공지를 고칠 권한이 없습니다.'),
+  ).toBeDefined()
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 test('제목과 본문, 작성자와 작성일이 보인다', async () => {
@@ -118,4 +142,20 @@ test('불러오기가 실패하면 목록으로 돌아갈 길을 준다', async 
 
   expect(await screen.findByRole('alert')).toBeDefined()
   expect(screen.getByRole('link', { name: '공지 목록으로' })).toBeDefined()
+})
+
+test.each([
+  [7, 'STAFF', true],
+  [8, 'STAFF', false],
+  [9, 'ADMIN', true],
+  [7, 'MEMBER', false],
+  [7, 'PENDING', false],
+  [8, 'MEMBER', false],
+] as const)('사용자 %s의 %s 공지 관리 메뉴', async (id, role, allowed) => {
+  auth.session = { user: { id, role } }
+  stubFetch(detail)
+  renderDetail()
+  await screen.findByText(detail.title)
+  for (const name of ['수정', '삭제'])
+    expect(Boolean(screen.queryByRole('button', { name }))).toBe(allowed)
 })

@@ -10,11 +10,15 @@ import '../../styles/notice-view.css'
  * (4-2-3) 요청을 보낼 때만 하나를 뺀다.
  */
 import { useEffect, useEffectEvent, useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useReflow } from '../../lib/useReflow'
 import { NoticePoster } from '../../components/NoticePoster'
 
 import { BoardHeader } from '../../components/BoardHeader'
+import { NoticeEditor, type Draft } from './NoticeEditor'
+import { useAuth } from '../../lib/useAuth'
+import { canWriteNotice } from './permissions'
+import m from './NoticeEditor.module.css'
 import shell from '../../components/BoardShell.module.css'
 import { fetchNotices } from './api'
 import s from './board.module.css'
@@ -38,7 +42,21 @@ type Loaded = {
   page: NoticePage | null // null = 못 받았다
 }
 
-export function NoticeListPage({ revision = 0 }: { revision?: number }) {
+export function NoticeListPage({
+  revision = 0,
+  creating = false,
+}: {
+  revision?: number
+  creating?: boolean
+}) {
+  const { session, restoring } = useAuth()
+  const navigate = useNavigate()
+  const canWrite = canWriteNotice(session?.user ?? null)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState<Draft>({
+    title: '',
+    content: '',
+  })
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
   const visible = (currentPage: NoticePage) =>
@@ -88,9 +106,11 @@ export function NoticeListPage({ revision = 0 }: { revision?: number }) {
     setParams(next === 1 ? {} : { page: String(next) })
   }
 
+  if (creating && !restoring && !canWrite)
+    return <Navigate replace to="/notice" />
   return (
     <div className={s.listPage}>
-      <div className={shell.root + ' ' + shell.noticeHeader}>
+      <div className={m.root + ' ' + shell.noticeHeader}>
         <BoardHeader
           title="공지"
           query={query}
@@ -101,7 +121,32 @@ export function NoticeListPage({ revision = 0 }: { revision?: number }) {
             else next.delete('q')
             setParams(next, { replace: true })
           }}
+          action={
+            canWrite
+              ? { label: '공지 작성', open: () => setEditing(true) }
+              : undefined
+          }
         />
+        {canWrite && (creating || editing) && (
+          <NoticeEditor
+            draft={draft}
+            close={(form) => {
+              setDraft(form)
+              setEditing(false)
+              if (creating) void navigate('/notice', { replace: true })
+            }}
+            done={(saved) => {
+              setDraft({ title: '', content: '' })
+              setEditing(false)
+              if (creating && saved) {
+                void navigate(`/notice/${saved.id}`, { replace: true })
+                return
+              }
+              goToPage(1)
+              setAttempt((n) => n + 1)
+            }}
+          />
+        )}
       </div>
 
       {current === null ? (

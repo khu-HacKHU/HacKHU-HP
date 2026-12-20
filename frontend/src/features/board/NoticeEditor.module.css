@@ -1,0 +1,42 @@
+.root {
+  composes: root from '../../components/BoardShell.module.css';
+}
+.editor {
+  display: grid;
+  gap: 18px;
+  padding: clamp(20px, 4vw, 34px);
+  overflow-wrap: anywhere;
+}
+.field {
+  min-width: 0;
+}
+.fieldLabel {
+  font-size: var(--text-sm);
+  color: var(--mut);
+}
+.editor .input,
+.editor .textarea {
+  display: block;
+  width: 100%;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--board-726c91);
+  resize: vertical;
+}
+.editor .input {
+  font-size: 22px;
+  font-weight: 650;
+}
+.editor .textarea {
+  min-height: 185px;
+  line-height: 1.65;
+}
+.between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.fieldError,
+.warning {
+  color: var(--coral);
+  margin-block: var(--space-3);
+}

@@ -1,8 +1,27 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { NoticeListPage } from './NoticeListPage'
 import type { NoticePage } from './types'
+
+const auth = vi.hoisted(() => ({ role: null as string | null }))
+test('비회원이 공지 작성 주소를 열면 공개 목록으로 이동한다', async () => {
+  stubFetch(page())
+  render(
+    <MemoryRouter initialEntries={['/notice/new']}>
+      <Routes>
+        <Route path="/notice/new" element={<NoticeListPage creating />} />
+        <Route path="/notice" element={<p>목록 도착</p>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  expect(await screen.findByText('목록 도착')).toBeDefined()
+})
+vi.mock('../../lib/useAuth', () => ({
+  useAuth: () => ({
+    session: auth.role ? { user: { role: auth.role } } : null,
+  }),
+}))
 
 function notice(id: number, title: string) {
   return {
@@ -62,7 +81,23 @@ function disabledOf(name: string): boolean {
 
 beforeEach(() => {
   vi.unstubAllGlobals()
+  auth.role = null
 })
+
+test.each([null, 'PENDING', 'MEMBER', 'STAFF', 'ADMIN'])(
+  '공지 작성은 운영진과 관리자에게만 제목 옆에 표시한다 (%s)',
+  async (role) => {
+    auth.role = role
+    stubFetch(page())
+    renderList()
+    await screen.findByText('11월 정기 세미나 안내')
+    const action = screen.queryByRole('button', { name: '공지 작성' })
+    if (role === 'STAFF' || role === 'ADMIN') {
+      const heading = screen.getByRole('heading', { name: '공지' })
+      expect(action?.parentElement).toBe(heading.parentElement)
+    } else expect(action).toBeNull()
+  },
+)
 
 test('공지 제목과 작성자, 작성일이 보인다', async () => {
   stubFetch(page())
