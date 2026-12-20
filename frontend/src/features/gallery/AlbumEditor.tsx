@@ -1,5 +1,5 @@
 import type { AlbumDetail } from './types'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { Modal } from '../../components/Modal'
 import { createAlbum, uploadPhotos } from './upload'
 import { canRetryCreate, uploadErrorMessage } from './uploadErrors'
@@ -12,15 +12,6 @@ import {
 } from './validation'
 import s from './gallery.module.css'
 
-function Preview({ file }: { file: File }) {
-  const image = useRef<HTMLImageElement>(null)
-  useEffect(() => {
-    const src = URL.createObjectURL(file)
-    image.current!.src = src
-    return () => URL.revokeObjectURL(src)
-  }, [file])
-  return <img alt={file.name} ref={image} />
-}
 export function AlbumEditor({
   close,
   done,
@@ -28,7 +19,10 @@ export function AlbumEditor({
   close: () => void
   done: (album: AlbumDetail) => void
 }) {
-  const [files, setFiles] = useState<File[]>([])
+  const [photos, setPhotos] = useState<{ file: File; src: string }[]>([])
+  useEffect(() => {
+    return () => photos.forEach(({ src }) => URL.revokeObjectURL(src))
+  }, [photos])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [uploaded, setUploaded] = useState<string[] | null>(null)
@@ -43,6 +37,7 @@ export function AlbumEditor({
           const fields = new FormData(e.currentTarget)
           const title = String(fields.get('title')).trim()
           const eventDate = String(fields.get('eventDate'))
+          const files = photos.map(({ file }) => file)
           const invalid =
             validateTitle(title) ??
             validateEventDate(eventDate) ??
@@ -98,7 +93,14 @@ export function AlbumEditor({
             onChange={(e) => {
               const next = Array.from(e.target.files ?? []),
                 invalid = validatePhotos(next)
-              setFiles(invalid ? [] : next)
+              setPhotos(
+                invalid
+                  ? []
+                  : next.map((file) => ({
+                      file,
+                      src: URL.createObjectURL(file),
+                    })),
+              )
               setUploaded(null)
               setError(invalid ?? '')
               if (invalid) e.target.value = ''
@@ -108,10 +110,10 @@ export function AlbumEditor({
         <small>
           첫 사진이 표지가 됩니다. JPG·PNG·WebP, 각 10MB 이하, 최대 20장
         </small>
-        {files.length > 0 && (
+        {photos.length > 0 && (
           <div className={s.strip}>
-            {files.map((f, i) => (
-              <Preview key={i} file={f} />
+            {photos.map(({ file, src }) => (
+              <img key={src} src={src} alt={file.name} />
             ))}
           </div>
         )}
