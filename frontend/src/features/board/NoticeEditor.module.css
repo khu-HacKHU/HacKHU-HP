@@ -10,7 +10,17 @@
 .field {
   min-width: 0;
 }
+.field:focus-within .fieldLabel {
+  color: var(--key);
+}
+.root .editor :is(.input, .textarea):focus-visible {
+  outline: none;
+  border-color: var(--key);
+  box-shadow: 0 1px var(--key);
+}
 .fieldLabel {
+  display: block;
+  margin-bottom: var(--space-2);
   font-size: var(--text-sm);
   color: var(--mut);
 }
@@ -18,7 +28,7 @@
 .editor .textarea {
   display: block;
   width: 100%;
-  padding: 14px 0;
+  padding: 8px 0 12px;
   border-bottom: 1px solid var(--board-726c91);
   resize: vertical;
 }
@@ -37,6 +47,6 @@
 }
 .fieldError,
 .warning {
-  color: var(--coral);
+  color: var(--fg);
   margin-block: var(--space-3);
 }
