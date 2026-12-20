@@ -18,6 +18,7 @@ import { canManageSignups } from './permissions'
 import {
   approveUser,
   rejectUser,
+  changeUserRole,
   resetMemberPassword,
   adminDirectory,
   type AssignableRole,
@@ -304,7 +305,11 @@ function AdminDesk({ actor }: { actor: AuthUser }) {
     if (mobile) anchor.current = -1
     navigate('/admin/members')
   }
-  async function run(action: Intent | 'accept', targets: AdminUser[]) {
+  async function run(
+    action: Intent | 'accept',
+    targets: AdminUser[],
+    role: AssignableRole = 'MEMBER',
+  ) {
     if (busy || !targets.length) return
     const u = targets[0]
     lock(true)
@@ -325,7 +330,14 @@ function AdminDesk({ actor }: { actor: AuthUser }) {
         if (active()) display(temp.temporaryPassword)
         return
       }
-      if (action === 'reject') {
+      if (action === 'change') {
+        await changeUserRole(u.id, role)
+        if (active())
+          tell({
+            text:
+              u.name + ' 님의 역할을 ' + ROLE_LABEL[role] + '으로 변경했어요.',
+          })
+      } else if (action === 'reject') {
         await rejectUser(u.id)
         if (active()) tell({ text: u.name + ' 님의 가입을 거절했습니다.' })
       } else if (action === 'accept') {
@@ -380,10 +392,19 @@ function AdminDesk({ actor }: { actor: AuthUser }) {
       }
       if (active()) close()
     } catch (error) {
-      const message = actionFailureOf(
-        error,
-        action === 'reject' ? '거절' : action === 'reset' ? '초기화' : '승인',
-      )
+      const message =
+        action === 'change' && error instanceof ApiError && error.status === 409
+          ? '마지막 관리자이거나 역할이 이미 변경되었습니다.'
+          : actionFailureOf(
+              error,
+              action === 'reject'
+                ? '거절'
+                : action === 'change'
+                  ? '변경'
+                  : action === 'reset'
+                    ? '초기화'
+                    : '승인',
+            )
       if (active()) {
         if (action === 'reset') warn(message)
         else {
@@ -701,9 +722,14 @@ function AdminDesk({ actor }: { actor: AuthUser }) {
       {review && (
         <Review
           {...review}
+          self={review.targets[0].id === actor.id}
+          last={
+            review.targets[0].role === 'ADMIN' &&
+            users.filter((u) => u.role === 'ADMIN').length === 1
+          }
           busy={busy}
           close={close}
-          submit={() => void run(review.action, review.targets)}
+          submit={(role) => void run(review.action, review.targets, role)}
           result={result}
           error={problem}
         />

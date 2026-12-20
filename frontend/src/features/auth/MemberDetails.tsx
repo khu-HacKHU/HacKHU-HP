@@ -1,12 +1,12 @@
 import { useRef, useLayoutEffect, useState, type CSSProperties } from 'react'
 import { ROLE_LABEL } from '../../components/roleLabel'
 import type { AuthUser } from '../../lib/session'
-import type { AdminUser } from './api'
-import { canResetPassword } from './permissions'
+import type { AdminUser, AssignableRole } from './api'
+import { canChangeRole, canResetPassword } from './permissions'
 import signature from './white-hacker.svg'
 
 import { roles, dateLabel } from './adminModel'
-export type Intent = 'reject' | 'reset' | 'batch'
+export type Intent = 'reject' | 'change' | 'reset' | 'batch'
 export function Icon({ path }: { path: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -14,7 +14,7 @@ export function Icon({ path }: { path: string }) {
     </svg>
   )
 }
-
+const arrow = <Icon path="M4 12h16m-6-6 6 6-6 6" />
 function Moving({ value }: { value: string }) {
   const [pair, set] = useState({ current: value, previous: '' })
   if (value !== pair.current) set({ current: value, previous: pair.current })
@@ -191,7 +191,19 @@ export function MemberDetails({
             </button>
           </>
         ) : (
-          resetButton
+          <>
+            {resetButton}
+            {canChangeRole(actor) && (
+              <button
+                className="primary"
+                id="role"
+                disabled={working}
+                onClick={() => open('change')}
+              >
+                역할 변경 {arrow}
+              </button>
+            )}
+          </>
         )}
       </div>
     </aside>
@@ -231,10 +243,17 @@ export function Names({
     </div>
   )
 }
+const help = {
+  MEMBER: '회원 게시판과 동아리 자료를 이용할 수 있어요.',
+  STAFF:
+    '가입 승인과 거절, 승인 대기 회원과 동아리원의 비밀번호 초기화가 가능해요.',
+  ADMIN: '역할 변경과 다른 관리자의 비밀번호 초기화까지 가능합니다.',
+}
 export function Review({
   action,
   targets,
-
+  self,
+  last,
   busy,
   close,
   submit,
@@ -243,15 +262,19 @@ export function Review({
 }: {
   action: Intent
   targets: AdminUser[]
-
+  self: boolean
+  last: boolean
   busy: boolean
   close: () => void
-  submit: () => void
+  submit: (r: AssignableRole) => void
   result?: string
   error: string
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const user = targets[0]
+  const [role, setRole] = useState<AssignableRole>(
+    user.role === 'PENDING' ? 'MEMBER' : user.role,
+  )
   useLayoutEffect(() => {
     const el = dialog.current!
     if (el.showModal) el.showModal()
@@ -259,8 +282,9 @@ export function Review({
     return () => el.close?.()
   }, [])
   const batch = action === 'batch',
+    change = action === 'change',
     reject = action === 'reject'
-
+  const blocked = change && (role === user.role || last)
   return (
     <dialog
       ref={dialog}
@@ -276,9 +300,11 @@ export function Review({
           ? '임시 비밀번호'
           : batch
             ? targets.length + '명을 승인할까요?'
-            : reject
-              ? '가입을 거절하시겠습니까?'
-              : '비밀번호를 초기화할까요?'}
+            : change
+              ? '역할 변경'
+              : reject
+                ? '가입을 거절하시겠습니까?'
+                : '비밀번호를 초기화할까요?'}
       </h2>
       {batch ? (
         <Names users={targets} />
@@ -288,20 +314,45 @@ export function Review({
           <p id="address">{user.email}</p>
         </>
       )}
+      {change && (
+        <div id="options">
+          {roles.map((r) => (
+            <label key={r}>
+              <input
+                type="radio"
+                name="role"
+                checked={role === r}
+                disabled={busy}
+                onChange={() => setRole(r)}
+              />
+              {ROLE_LABEL[r]}
+            </label>
+          ))}
+        </div>
+      )}
       {result && (
         <div id="options">
           <code>{result}</code>
         </div>
+      )}
+      {change && self && !last && role !== user.role && (
+        <p role="status">내 역할을 변경하면 관리자 권한을 잃게 됩니다.</p>
       )}
       <p id="description" aria-live="polite">
         {result
           ? '지금만 표시됩니다. 24시간 안에 한 번만 로그인할 수 있습니다.'
           : batch
             ? '승인하면 동아리원 권한이 부여됩니다.'
-            : reject
-              ? user.name +
-                ' 님의 계정이 지워집니다. 같은 이메일로 다시 가입할 수 있습니다.'
-              : '현재 비밀번호가 무효화되고 모든 기기에서 로그아웃됩니다.'}
+            : change
+              ? last
+                ? '마지막 관리자의 역할은 바꿀 수 없어요.'
+                : role === user.role
+                  ? '바꿀 역할을 선택해 주세요.'
+                  : help[role]
+              : reject
+                ? user.name +
+                  ' 님의 계정이 지워집니다. 같은 이메일로 다시 가입할 수 있습니다.'
+                : '현재 비밀번호가 무효화되고 모든 기기에서 로그아웃됩니다.'}
       </p>
       {error && (
         <p className="problem" role="alert">
@@ -316,8 +367,8 @@ export function Review({
           <button
             id="confirm"
             className={'primary ' + (reject ? 'danger' : '')}
-            disabled={busy}
-            onClick={() => submit()}
+            disabled={busy || blocked}
+            onClick={() => submit(role)}
           >
             {busy
               ? '처리 중'
@@ -325,7 +376,9 @@ export function Review({
                 ? targets.length + '명 가입 승인'
                 : reject
                   ? '거절하기'
-                  : '발급하기'}
+                  : change
+                    ? '변경하기'
+                    : '발급하기'}
           </button>
         )}
       </div>

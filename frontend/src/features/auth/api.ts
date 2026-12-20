@@ -139,6 +139,23 @@ export async function changePassword(
 }
 
 export type AssignableRole = Exclude<AdminUser['role'], 'PENDING'>
+export async function changeUserRole(
+  userId: number,
+  role: AssignableRole,
+): Promise<AdminUser> {
+  const updated = await request<AdminUser>(
+    `/api/v1/admin/users/${userId}/role`,
+    {
+      method: 'PUT',
+      body: { role },
+    },
+  )
+  const session = getSession()
+  if (session?.user.id === userId)
+    setSession({ ...session, user: { ...session.user, role: updated.role } })
+  return updated
+}
+
 export function resetMemberPassword(id: number) {
   return request<{ temporaryPassword: string; expiresAt: string }>(
     '/api/v1/admin/users/' + id + '/temporary-password',

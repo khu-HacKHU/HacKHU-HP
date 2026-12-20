@@ -56,7 +56,10 @@ function pageOf(content: unknown[], totalPages = 1, page = 0) {
 
 function renderPage(
   user: AuthUser | null,
-  { restoring = false }: { restoring?: boolean } = {},
+  {
+    restoring = false,
+    members = false,
+  }: { restoring?: boolean; members?: boolean } = {},
 ) {
   if (user !== null) setSession({ user, accessToken: 'token-1' })
   return render(
@@ -66,7 +69,9 @@ function renderPage(
         restoring,
       }}
     >
-      <MemoryRouter>
+      <MemoryRouter
+        initialEntries={[members ? '/admin/members' : '/admin/approvals']}
+      >
         <ApprovalsPage />
       </MemoryRouter>
     </AuthContext.Provider>,
@@ -423,3 +428,48 @@ test.each(['STAFF', 'ADMIN'] as const)(
     expect(screen.getByRole('button', { name: '가입 승인' })).toBeDefined()
   },
 )
+
+function directory(role: 'STAFF' | 'ADMIN', target = 'MEMBER') {
+  const spy = vi.fn().mockImplementation(
+    always(
+      pageOf([
+        {
+          ...pending(2, '회원'),
+          role: target,
+          approvedAt: '2026-11-05T09:30:00Z',
+        },
+      ]),
+    ),
+  )
+  vi.stubGlobal('fetch', spy)
+  renderPage(makeUser(role), { members: true })
+  return spy
+}
+test('운영진은 회원 목록만 보고 역할은 변경할 수 없다', async () => {
+  directory('STAFF')
+  await screen.findAllByText('user2@example.com')
+  expect(document.querySelector('#role')).toBeNull()
+})
+test('변경 전과 같은 역할은 저장할 수 없고 관리자가 선택한 역할만 전송한다', async () => {
+  const spy = directory('ADMIN')
+  fireEvent.click(await screen.findByRole('button', { name: /역할 변경/ }))
+  const submit = document.querySelector<HTMLButtonElement>('#confirm')!
+  expect(submit.disabled).toBe(true)
+  fireEvent.click(screen.getByRole('radio', { name: /운영진/ }))
+  spy.mockImplementationOnce(always({ ...pending(2, '회원'), role: 'STAFF' }))
+  fireEvent.click(submit)
+  await waitFor(() => expect(sentBy(spy, 'PUT')).toHaveLength(1))
+  const [url, init] = sentBy(spy, 'PUT')[0]
+  expect(url).toBe('/api/v1/admin/users/2/role')
+  expect(JSON.parse(init.body)).toEqual({ role: 'STAFF' })
+  await waitFor(() => expect(sentBy(spy, 'GET').length).toBeGreaterThan(1))
+})
+test('마지막 관리자는 다른 역할로 내릴 수 없다', async () => {
+  const spy = directory('ADMIN', 'ADMIN')
+  fireEvent.click(await screen.findByRole('button', { name: /역할 변경/ }))
+  fireEvent.click(screen.getByRole('radio', { name: /운영진/ }))
+  expect(document.querySelector<HTMLButtonElement>('#confirm')!.disabled).toBe(
+    true,
+  )
+  expect(sentBy(spy, 'PUT')).toHaveLength(0)
+})
