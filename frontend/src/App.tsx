@@ -61,7 +61,7 @@ function App() {
         {/* 헤더의 "본문으로 건너뛰기"가 여기로 온다 (디자인 시스템 8절). */}
         <main id="main">
           <NoticeRoutes changed={() => refresh((v) => v + 1)}>
-            <Route path="/" element={<HomePage />} />
+            <Route path="/" element={<HomePage key={revision} />} />
             <Route path="/gallery" element={<GalleryPage />} />
             <Route path="/about" element={<AboutPage />} />
 
