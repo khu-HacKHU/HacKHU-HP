@@ -41,7 +41,7 @@
 .primaryButton {
   background: var(--lilac);
   color: var(--on-lilac);
-  padding: var(--space-2) var(--space-5);
+  padding: var(--space-2) var(--space-4);
   border-radius: var(--radius);
   text-decoration: none;
 }
