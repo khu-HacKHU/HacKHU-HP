@@ -30,8 +30,9 @@ export function AlbumDetailView({
   const confirming = confirm === album.id
   const photos = [...album.photos].sort((a, b) => a.order - b.order)
   const i = photos[index] ? index : 0
-  const previous = prev?.photos.length ? prev : undefined,
-    following = next?.photos.length ? next : undefined
+  // 사진이 없는 앨범에서는 중앙 칸과 Home/End가 이웃 앨범으로 새지 않게 이웃을 끊는다.
+  const previous = photos.length && prev?.photos.length ? prev : undefined,
+    following = photos.length && next?.photos.length ? next : undefined
   const left = i > 0 || !!previous,
     right = i + 1 < photos.length || !!following
   function step(delta: number) {

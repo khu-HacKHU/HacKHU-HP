@@ -184,3 +184,20 @@ test('첫 사진으로 이동하면 비활성화되는 이전 버튼 대신 첫 
   )
   expect(onMove).toHaveBeenCalledWith(12, 0)
 })
+test('사진이 없는 앨범에서는 이웃 앨범 사진이 보이지 않고 Home/End로 넘어가지 않는다', () => {
+  const onMove = vi.fn()
+  const other = { ...album, id: 13, title: '다음 모임' }
+  render(
+    <AlbumDetailView
+      album={{ ...album, photos: [] }}
+      prev={{ ...other, id: 9 }}
+      next={other}
+      onBack={() => {}}
+      onMove={onMove}
+    />,
+  )
+  expect(screen.queryAllByRole('img')).toHaveLength(0)
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Home' })
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'End' })
+  expect(onMove).not.toHaveBeenCalled()
+})
