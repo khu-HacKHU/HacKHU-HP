@@ -1,4 +1,3 @@
-import '../../styles/card.css'
 import { useRef, type PointerEvent } from 'react'
 import type { AuthUser } from '../../lib/session'
 import { ROLE_LABEL } from '../../components/roleLabel'
