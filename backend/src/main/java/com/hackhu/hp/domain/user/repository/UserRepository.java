@@ -229,6 +229,21 @@ public interface UserRepository extends JpaRepository<User, Long> {
             @Param("newRole") Role newRole,
             @Param("expectedRoles") Collection<Role> expectedRoles);
 
+    /** 임시 비밀번호 발급 (5-2-3). 만료는 로그인 판정과 같은 DB {@code now()}로 정한다. 호출하는 쪽의 트랜잭션 안에서 부른다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(
+            value =
+                    """
+                    UPDATE users
+                       SET password_hash = :hash,
+                           must_change_password = true,
+                           temp_password_expires_at = now() + interval '24 hours',
+                           temp_password_used_at = NULL
+                     WHERE id = :id
+                    """,
+            nativeQuery = true)
+    int issueTemporaryPassword(@Param("id") long id, @Param("hash") String hash);
+
     @org.springframework.data.jpa.repository.Lock(
             jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @Query(

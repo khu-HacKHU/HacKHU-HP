@@ -7,11 +7,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.hackhu.hp.global.auth.Role;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.ResultActions;
 
+@ExtendWith(OutputCaptureExtension.class)
 class TemporaryPasswordIntegrationTest extends AuthIntegrationTestSupport {
     private ResultActions reset(String actor, long target) throws Exception {
         return mockMvc.perform(
@@ -66,8 +70,26 @@ class TemporaryPasswordIntegrationTest extends AuthIntegrationTestSupport {
         memberApi(session).andExpect(status().isUnauthorized());
         assertThat(
                         count(
-                                "SELECT count(*) FROM users WHERE id=? AND must_change_password AND temp_password_used_at IS NULL AND temp_password_expires_at > now()",
+                                "SELECT count(*) FROM users WHERE id=? AND must_change_password AND temp_password_used_at IS NULL AND temp_password_expires_at > now() + interval '23 hours'",
                                 id))
                 .isEqualTo(1);
+    }
+
+    @Test
+    void 실패한_발급도_결과_코드를_기록한다(CapturedOutput output) throws Exception {
+        long staffId = createUser("staff@example.com", Role.STAFF);
+        long adminId = createUser("admin@example.com", Role.ADMIN);
+        long missing = adminId + 1000;
+
+        reset("staff@example.com", missing).andExpect(status().isNotFound());
+        reset("staff@example.com", adminId).andExpect(status().isForbidden());
+
+        assertThat(output)
+                .contains(
+                        "임시 비밀번호 발급: actorId=%d, targetId=%d, result=AUTH_USER_NOT_FOUND"
+                                .formatted(staffId, missing))
+                .contains(
+                        "임시 비밀번호 발급: actorId=%d, targetId=%d, result=FORBIDDEN"
+                                .formatted(staffId, adminId));
     }
 }

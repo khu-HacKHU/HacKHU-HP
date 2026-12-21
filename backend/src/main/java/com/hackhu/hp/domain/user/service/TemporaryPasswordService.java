@@ -10,7 +10,6 @@ import com.hackhu.hp.global.error.BusinessException;
 import com.hackhu.hp.global.error.CommonErrorCode;
 import java.security.SecureRandom;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import lombok.RequiredArgsConstructor;
@@ -31,16 +30,29 @@ public class TemporaryPasswordService {
     private final Clock clock;
 
     public TemporaryPasswordResponse issue(long actorId, long targetId) {
-        if (actorId == targetId) {
-            throw new BusinessException(CommonErrorCode.FORBIDDEN);
+        try {
+            if (actorId == targetId) {
+                throw new BusinessException(CommonErrorCode.FORBIDDEN);
+            }
+            // 없는 대상이면 bcrypt 비용을 치르기 전에 끝낸다. 최종 판정은 잠근 뒤 다시 한다.
+            if (users.findById(targetId).filter(u -> u.getWithdrawnAt() == null).isEmpty()) {
+                throw new BusinessException(UserErrorCode.AUTH_USER_NOT_FOUND);
+            }
+            byte[] bytes = new byte[12];
+            RANDOM.nextBytes(bytes);
+            String password = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+            String hash = encoder.encode(password);
+            Instant expires = transactions.execute(status -> reset(actorId, targetId, hash));
+            log.info("임시 비밀번호 발급: actorId={}, targetId={}, result=SUCCESS", actorId, targetId);
+            return new TemporaryPasswordResponse(password, expires);
+        } catch (BusinessException e) {
+            log.info(
+                    "임시 비밀번호 발급: actorId={}, targetId={}, result={}",
+                    actorId,
+                    targetId,
+                    e.getErrorCode().code());
+            throw e;
         }
-        byte[] bytes = new byte[12];
-        RANDOM.nextBytes(bytes);
-        String password = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        String hash = encoder.encode(password);
-        Instant expires = transactions.execute(status -> reset(actorId, targetId, hash));
-        log.info("임시 비밀번호 발급: actorId={}, targetId={}, result=SUCCESS", actorId, targetId);
-        return new TemporaryPasswordResponse(password, expires);
     }
 
     private Instant reset(long actorId, long targetId, String hash) {
@@ -62,10 +74,9 @@ public class TemporaryPasswordService {
         if (actor != Role.ADMIN && !(actor == Role.STAFF && lower)) {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
-        Instant now = clock.instant();
-        Instant expires = now.plus(Duration.ofHours(24));
-        target.issueTemporaryPassword(hash, expires);
-        sessions.revokeAllOfUser(targetId, SessionRevokeReason.PASSWORD_RESET, now);
-        return expires;
+        // 만료는 로그인 판정과 같은 DB 시계로 정한다 (5-2-3).
+        users.issueTemporaryPassword(targetId, hash);
+        sessions.revokeAllOfUser(targetId, SessionRevokeReason.PASSWORD_RESET, clock.instant());
+        return users.findById(targetId).orElseThrow().getTempPasswordExpiresAt();
     }
 }
