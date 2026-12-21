@@ -1,6 +1,7 @@
 import { MemoryRouter } from 'react-router'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
+import { AuthContext } from '../../lib/authContext'
 import { GalleryPage } from './GalleryPage'
 
 // 서버 응답을 흉내 내는 도우미
@@ -348,4 +349,16 @@ test('오래 열린 탭은 앨범 위치를 유지하며 표지와 상세 주소
   } finally {
     clock.mockRestore()
   }
+})
+test('로그인 복구가 끝나기 전에는 목록을 요청하지 않는다', () => {
+  const fetchMock = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+  render(
+    <AuthContext.Provider value={{ session: null, restoring: true }}>
+      <MemoryRouter>
+        <GalleryPage />
+      </MemoryRouter>
+    </AuthContext.Provider>,
+  )
+  expect(fetchMock).not.toHaveBeenCalled()
 })

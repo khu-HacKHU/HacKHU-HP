@@ -24,6 +24,8 @@ const REFRESH_MS = 55 * 60 * 1000
 export function GalleryPage() {
   const auth = useContext(AuthContext)
   const user = auth?.session?.user
+  // 복구가 끝난 세션으로 한 번만 마운트해야 guest 키로 목록을 두 번 받지 않는다.
+  if (auth?.restoring) return null
   return (
     <Gallery
       key={user ? user.id + user.role : 'guest'}
@@ -46,11 +48,17 @@ function Gallery({ canUpload }: { canUpload: boolean }) {
   const [flat, view] = useState(false)
   const [params, setParams] = useSearchParams()
   const raw = params.get('album') ?? ''
+  const [seen, see] = useState(raw)
   // 라우터의 비동기 주소 전환 중에도 연속 키 입력은 직전 사진에서 이어진다.
   const [position, setPosition] = useState<{
     id: number
     index: number
   } | null>(null)
+  // 주소의 앨범이 다른 값으로 바뀌면(뒤로 가기, 같은 화면의 링크) 이어 가던 위치를 버린다.
+  if (seen !== raw) {
+    see(raw)
+    if (position && String(position.id) !== raw) setPosition(null)
+  }
   const id =
     /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(+raw)
       ? (position?.id ?? +raw)
