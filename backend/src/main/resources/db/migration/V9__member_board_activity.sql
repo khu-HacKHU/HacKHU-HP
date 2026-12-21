@@ -37,3 +37,6 @@ CREATE TABLE post_reply_revision (
     previous_content varchar(500) NOT NULL,
     edited_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE INDEX ix_post_reply_revision_reply_id ON post_reply_revision(reply_id);
+CREATE INDEX ix_post_vote_user_id ON post_vote(user_id);
+CREATE INDEX ix_post_reply_author_id ON post_reply(author_id);
