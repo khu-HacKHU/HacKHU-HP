@@ -12,11 +12,13 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('MEMBER')")
@@ -190,6 +192,8 @@ public class BoardActivityService {
         if (id == null)
             return sql.query(
                     REPLIES + " ORDER BY r.id DESC LIMIT 3", Map.of(), BoardActivityService::read);
+        posts.findByIdAndBoardType(id, BoardType.FREE)
+                .orElseThrow(() -> new BusinessException(PostErrorCode.POST_NOT_FOUND));
         return sql.query(
                 REPLIES + " WHERE r.post_id=:id AND r.id>:after ORDER BY r.id LIMIT 50",
                 Map.of("id", id, "after", after),
@@ -225,6 +229,7 @@ public class BoardActivityService {
         if (other && !user.isAdmin()) throw new BusinessException(PostErrorCode.POST_FORBIDDEN);
         if (content == null) {
             sql.update("DELETE FROM post_reply WHERE id=:reply AND post_id=:id", args);
+            if (other) logAdminAction(user, id, replyId, rows.getFirst().authorId(), "삭제");
             return;
         }
         args.put("other", other);
@@ -235,5 +240,18 @@ public class BoardActivityService {
         sql.update(
                 "UPDATE post_reply SET content=:body,admin_edited=admin_edited OR :other,edited_at=now() WHERE id=:reply AND post_id=:id",
                 args);
+        if (other) logAdminAction(user, id, replyId, rows.getFirst().authorId(), "수정");
+    }
+
+    // 감사 로그. 답글 내용은 남기지 않는다.
+    private static void logAdminAction(
+            LoginUser admin, long postId, long replyId, Long authorId, String action) {
+        log.info(
+                "관리자가 남의 답글을 {}함 adminId={} postId={} replyId={} authorId={}",
+                action,
+                admin.id(),
+                postId,
+                replyId,
+                authorId);
     }
 }

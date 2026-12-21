@@ -50,7 +50,8 @@ public final class BoardActivity {
 
     public record Poll(
             @Valid @NotNull PostWriteRequest post,
-            @NotNull @Size(min = 2, max = 5) List<@NotBlank @Size(max = 60) String> options) {}
+            @NotNull @Size(min = 2, max = 5)
+                    List<@NotBlank @Size(max = 60) @PostContent String> options) {}
 
     public record Message(@NotBlank @Size(max = 500) @PostContent String content) {}
 

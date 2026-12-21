@@ -9,9 +9,9 @@
 | POST /FREE/polls | post에 글 제목과 내용을 담고 options에 2~5개의 선택지(각 60자 이하)를 담아 글과 함께 등록한다. |
 | PUT /FREE/{id}/vote | slot은 1부터 시작한다. 재선택하면 변경되고 null이면 취소된다. 응답에는 선택지별 집계와 본인의 선택 여부만 제공한다. |
 | GET /FREE/replies | 최근 답글 3개를 조회한다. |
-| GET /FREE/{id}/replies?after=0 | after보다 큰 답글 ID 순으로 최대 50개를 가져온다. |
+| GET /FREE/{id}/replies?after=0 | after보다 큰 답글 ID 순으로 최대 50개를 가져온다. 없는 글이나 자유게시판이 아닌 글이면 404다. |
 | POST /FREE/{id}/replies | content에 1~500자의 답글을 보낸다. |
-| PUT 또는 DELETE /FREE/{id}/replies/{replyId} | 작성자와 관리자가 수정하거나 삭제한다. 수정할 때는 content를 보낸다. |
+| PUT 또는 DELETE /FREE/{id}/replies/{replyId} | 작성자와 관리자가 수정하거나 삭제한다. 수정할 때는 content를 보낸다. 관리자가 남의 답글을 고치거나 지우면 서버 로그에 ID만 남긴다(내용 제외). |
 
 자료 분류는 제목에서 세미나·발표·강연, 회고·기록·라이트업·write-up, CTF·대회 순으로 판별해 각각 세미나, 기록, CTF로 표시한다. 나머지는 스터디다. 제목을 바꾸면 분류도 달라질 수 있다.
 

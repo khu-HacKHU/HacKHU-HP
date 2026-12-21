@@ -403,4 +403,28 @@ class FreePostApiTest {
                                 "SELECT editor_id FROM post_reply_revision", Long.class))
                 .isEqualTo(ADMIN);
     }
+
+    @Test
+    void 자유게시판_글이_아니면_답글_조회는_404다() throws Exception {
+        long archiveId = savePost("ARCHIVE", AUTHOR, BASE);
+        for (long id : new long[] {archiveId, archiveId + 1000}) {
+            mockMvc.perform(
+                            get("/api/v1/member-boards/FREE/" + id + "/replies")
+                                    .with(as(AUTHOR, Role.MEMBER)))
+                    .andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
+    void 투표_선택지에_제어문자가_있으면_400이다() throws Exception {
+        mockMvc.perform(
+                        json(
+                                        post("/api/v1/member-boards/FREE/polls"),
+                                        "{\"post\":"
+                                                + BODY
+                                                + ",\"options\":[\"수\\u0000요일\",\"목요일\"]}")
+                                .with(as(AUTHOR, Role.MEMBER)))
+                .andExpect(status().isBadRequest());
+        assertThat(postCount()).isZero();
+    }
 }
