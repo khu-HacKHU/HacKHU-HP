@@ -89,6 +89,45 @@
   --reveal-duration: 520ms;
 }
 
+:root {
+  --thread: #e5ccff;
+}
+[data-cover='0'] {
+  --sheet: #bb93ff;
+  --type: #1a0c36;
+  --print: #371569;
+}
+[data-cover='1'] {
+  --sheet: #23243f;
+  --type: #ffffff;
+  --print: #c09cff;
+}
+[data-cover='2'] {
+  --sheet: #efebfa;
+  --type: #211739;
+  --print: #8550ef;
+}
+[data-cover='3'] {
+  --sheet: #352460;
+  --type: #fff;
+  --print: #c6aaff;
+}
+[data-cover='4'] {
+  --sheet: #dbc3fa;
+  --type: #221144;
+  --print: #6736a2;
+}
+[data-cover='5'] {
+  --sheet: #20213a;
+  --type: #fff;
+  --print: #bd98ff;
+}
+[data-cover='6'] {
+  --sheet: #6740ac;
+  --type: #fff;
+  --print: #e3d6ff;
+}
+
 * {
   box-sizing: border-box;
 }
