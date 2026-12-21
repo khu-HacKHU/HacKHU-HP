@@ -239,7 +239,9 @@ export function usePhotoMotion(
     const m = motion.current
     if (m.closing || !e.isPrimary || e.button !== 0) return
     cancelAnimationFrame(m.frame)
-    e.currentTarget.getAnimations({ subtree: true }).forEach((a) => a.cancel())
+    e.currentTarget
+      .getAnimations?.({ subtree: true })
+      .forEach((a) => a.cancel())
     const target = (e.target as HTMLElement).closest<HTMLElement>(
       '[data-offset]',
     )

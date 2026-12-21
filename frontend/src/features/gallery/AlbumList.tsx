@@ -23,7 +23,7 @@ export function AlbumList({
   useEffect(() => {
     if (!preview || !list.current) return
     const targets = list.current.querySelectorAll<HTMLElement>('[data-origin]')
-    if (flat || typeof IntersectionObserver === 'undefined') {
+    if (typeof IntersectionObserver === 'undefined') {
       targets.forEach((el, i) => {
         if (albums[i].photoCount > 1) preview(Number(el.dataset.origin))
       })
