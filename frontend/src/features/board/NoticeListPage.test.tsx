@@ -176,6 +176,23 @@ test('페이지 번호를 누르면 그 페이지를 부른다', async () => {
   })
 })
 
+test('페이지를 넘겨도 검색어를 유지한다', async () => {
+  stubFetch(page({ totalPages: 3 }))
+  renderList('/notice?q=세미나')
+
+  await screen.findByText('11월 정기 세미나 안내')
+  fireEvent.click(screen.getByRole('button', { name: '2' }))
+
+  await waitFor(() => {
+    expect(
+      screen.getByRole('button', { name: '2' }).getAttribute('aria-current'),
+    ).toBe('page')
+  })
+  expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe(
+    '세미나',
+  )
+})
+
 test('첫 페이지에서는 이전 버튼을 누를 수 없다', async () => {
   stubFetch(page({ totalPages: 3 }))
   renderList()

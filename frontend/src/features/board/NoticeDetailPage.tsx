@@ -57,9 +57,6 @@ export function NoticeDetailPage({
     mode: 'edit' | 'delete'
   } | null>(null)
   const location = useLocation()
-  const page = location.state?.page
-  const listUrl =
-    Number.isSafeInteger(page) && page > 1 ? `/notice?page=${page}` : '/notice'
   const noticeId = readNoticeId(useParams().noticeId)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const result =
@@ -119,7 +116,7 @@ export function NoticeDetailPage({
                 replace: true,
                 state: {
                   ...entry,
-                  items: entry.items?.map((i: { id: number }) =>
+                  items: entry.items.map((i: { id: number }) =>
                     i.id === saved.id ? { ...i, title: saved.title } : i,
                   ),
                 },
@@ -135,7 +132,7 @@ export function NoticeDetailPage({
             await deleteNotice(post.id)
             changed?.()
             if (overlay) void navigate(-1)
-            else void navigate(listUrl, { replace: true })
+            else void navigate('/notice', { replace: true })
           }}
         />
       )}
@@ -164,7 +161,7 @@ export function NoticeDetailPage({
 
   return (
     <div className={s.page}>
-      <Link className={s.backLink} to={listUrl}>
+      <Link className={s.backLink} to="/notice">
         공지 목록으로
       </Link>
 

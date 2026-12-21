@@ -153,7 +153,10 @@ export function NoticeListPage({
   }, [published, current, page, creating, query, navigate])
 
   function goToPage(next: number) {
-    setParams(next === 1 ? {} : { page: String(next) })
+    const nextParams = new URLSearchParams(params)
+    if (next === 1) nextParams.delete('page')
+    else nextParams.set('page', String(next))
+    setParams(nextParams)
   }
 
   const displayed = current ?? (published ? loaded : null)

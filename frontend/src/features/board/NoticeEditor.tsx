@@ -43,6 +43,7 @@ export function NoticeEditor({
         noticeId === null
           ? await createNotice(body)
           : await updateNotice(noticeId, body)
+      setSending(false)
       done(saved)
     } catch (caught) {
       setFailure(
