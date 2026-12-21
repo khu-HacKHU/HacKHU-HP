@@ -117,3 +117,16 @@ h3 {
   outline: 2px solid var(--lilac);
   outline-offset: 2px;
 }
+
+/* 화면 공용 값 (2절, 4절). 메인, 소개, 인증 화면이 같이 쓴다. 한 화면만 쓰는 값은 그 화면의
+ * *.module.css에 둔다. */
+:root {
+  --home-width: min(86%, 1290px);
+  --home-gap: 6%;
+  --home-accent: #ccadff;
+  --home-rule: #827e97;
+  --about-soft: #bbb9d2;
+  --about-dim: #06071ad9;
+  --auth-disabled: #302c49;
+  --auth-muted: #bfbbd5;
+}

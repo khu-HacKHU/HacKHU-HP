@@ -1,5 +1,15 @@
 .page,
 .message {
+  /* 내 정보 화면에서만 쓰는 값. 공용 값은 styles/tokens.css에 있다. */
+  --profile-danger: #ffa7bd;
+  --profile-rule: #565572;
+  --profile-paper: #cfb4fa;
+  --profile-print: #241441;
+  --profile-shadow: 0 18px 35px -20px #02020b;
+  --profile-edge: #e7d5ff57;
+  --profile-radius: 14px;
+  --profile-radius-small: 10px;
+  --profile-ease: cubic-bezier(0.2, 0.72, 0.2, 1);
   width: min(84%, 1130px);
   margin: auto;
   padding-block: clamp(var(--space-16), calc(50svh - 284px), 190px)
@@ -12,12 +22,6 @@
 }
 .message {
   text-align: center;
-}
-.message a,
-.message button {
-  display: inline-block;
-  margin-top: var(--space-4);
-  color: var(--home-accent);
 }
 .page {
   display: grid;
@@ -35,6 +39,12 @@
   cursor: pointer;
   color: inherit;
 }
+.message a,
+.message button {
+  display: inline-block;
+  margin-top: var(--space-4);
+  color: var(--home-accent);
+}
 .page button:disabled {
   cursor: default;
 }
@@ -50,7 +60,7 @@
   padding-top: calc(var(--space-12) + var(--space-1));
   text-align: center;
   position: sticky;
-  top: calc(var(--nav) + var(--space-5));
+  top: calc(var(--nav) + var(--space-4));
   min-width: 0;
 }
 .stage {
@@ -295,7 +305,7 @@
   color: var(--profile-danger);
 }
 .page .result {
-  margin-top: var(--space-5);
+  margin-top: var(--space-4);
   color: var(--home-accent);
 }
 .dialog {
@@ -338,7 +348,7 @@
 }
 .page label {
   display: block;
-  margin-top: var(--space-5);
+  margin-top: var(--space-4);
   font-weight: 610;
 }
 .line {
@@ -393,7 +403,7 @@
 .actions .primary,
 .actions .danger {
   background: var(--home-accent);
-  padding-inline: var(--space-5);
+  padding-inline: var(--space-6);
   color: var(--on-lilac);
   font-weight: 700;
   transition: background 0.24s;
@@ -445,7 +455,7 @@
   .page h1 {
     order: -1;
     font-size: 34px;
-    margin-bottom: var(--space-5);
+    margin-bottom: var(--space-4);
   }
   .print {
     position: static;
