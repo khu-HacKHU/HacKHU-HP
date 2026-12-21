@@ -4,7 +4,12 @@
  * 공통 처리는 src/lib/api.ts의 request가 한다.
  */
 import { request } from '../../lib/api'
-import { clearSession, setSession, type AuthUser } from '../../lib/session'
+import {
+  clearSession,
+  getSession,
+  setSession,
+  type AuthUser,
+} from '../../lib/session'
 
 export type SignupInput = {
   email: string
@@ -69,6 +74,21 @@ export async function logout(): Promise<void> {
   clearSession()
 }
 
+const mePath = '/api/v1/users/me'
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+) {
+  const token = await request<TokenResponse>(mePath + '/password', {
+    method: 'PUT',
+    body: { currentPassword, newPassword },
+  })
+  // 응답을 기다리는 동안 로그아웃했거나 다른 계정으로 전환했다면 덮어쓰지 않는다.
+  if (getSession()?.user.id === token.user.id)
+    setSession({ user: token.user, accessToken: token.accessToken })
+  return token.user
+}
+
 /** 회원 목록의 한 줄 (4-2-10). 승인, 역할 변경 응답도 같은 형식이다. */
 export type AdminUser = {
   id: number
@@ -116,4 +136,16 @@ export function rejectUser(userId: number): Promise<void> {
   return request<void>(`/api/v1/admin/users/${userId}/reject`, {
     method: 'POST',
   })
+}
+
+/** 내 정보 (4-2-7). 로그인 응답의 사용자 정보에 가입일이 붙는다. */
+export type MyInfo = AuthUser & { createdAt: string }
+export function fetchMyInfo() {
+  return request<MyInfo>(mePath)
+}
+
+export async function withdraw(password: string) {
+  const id = getSession()?.user.id
+  await request<void>(mePath, { method: 'DELETE', body: { password } })
+  if (getSession()?.user.id === id) clearSession()
 }

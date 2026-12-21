@@ -16,7 +16,10 @@ import {
 } from '../../lib/session'
 import { ProfilePage } from './ProfilePage'
 
-function setup(role: AuthUser['role'] | 'guest' = 'MEMBER') {
+function setup(
+  role: AuthUser['role'] | 'guest' = 'MEMBER',
+  createdAt = '2026-03-08T21:13:00Z',
+) {
   const user: AuthUser = {
     id: 123,
     name: '테스트',
@@ -29,9 +32,7 @@ function setup(role: AuthUser['role'] | 'guest' = 'MEMBER') {
   setSession(session)
   const fetcher = vi
     .fn()
-    .mockResolvedValueOnce(
-      Response.json({ ...user, createdAt: '2026-03-08T21:13:00Z' }),
-    )
+    .mockResolvedValueOnce(Response.json({ ...user, createdAt }))
   vi.stubGlobal('fetch', fetcher)
   render(
     <MemoryRouter>
@@ -50,6 +51,11 @@ test('로그인하기 전에는 회원 정보를 조회하지 않는다', () => 
   const fetcher = setup('guest')
   expect(screen.getByRole('link').getAttribute('href')).toBe('/login')
   expect(fetcher).not.toHaveBeenCalled()
+})
+test('가입일을 읽지 못해도 화면을 그린다', async () => {
+  setup('MEMBER', '')
+  await screen.findByRole('button', { name: '회원 탈퇴' })
+  expect(screen.getByText('-', { selector: 'time' })).toBeDefined()
 })
 test.each(['MEMBER', 'STAFF', 'ADMIN'] as const)(
   '%s 회원증에는 White Hacker가 보인다',

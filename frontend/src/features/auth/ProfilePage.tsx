@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ROLE_LABEL } from '../../components/roleLabel'
 import { useAuth } from '../../lib/useAuth'
-import { fetchMyInfo, type MyInfo } from './profileApi'
+import { fetchMyInfo, type MyInfo } from './api'
 import { AccountActions } from './AccountActions'
 import { MemberCard } from './MemberCard'
 import s from './ProfilePage.module.css'
@@ -23,6 +23,7 @@ export function ProfilePage() {
         <Link to="/login">로그인하기</Link>
       </section>
     )
+  // 내 정보 링크·직접 진입 대비
   if (session.user.mustChangePassword)
     return <RequiredChange email={session.user.email} />
   return <ProfileDetails key={session.user.id} id={session.user.id} />
@@ -114,7 +115,9 @@ function ProfileDetails({ id }: { id: number }) {
             <dt>가입일</dt>
             <dd>
               <time dateTime={createdAt}>
-                {dateFormat.format(new Date(createdAt))}
+                {Number.isNaN(Date.parse(createdAt))
+                  ? '-'
+                  : dateFormat.format(new Date(createdAt))}
               </time>
             </dd>
           </div>

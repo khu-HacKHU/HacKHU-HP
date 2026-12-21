@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../../lib/api'
-import { changePassword, withdraw } from './profileApi'
+import { changePassword, withdraw } from './api'
 import s from './ProfilePage.module.css'
 
 function errorText(error: unknown) {
