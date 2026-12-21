@@ -60,3 +60,34 @@ test('표지 요청이 실패해도 날짜가 보이고 상세로 이동할 수 
   fireEvent.click(first)
   expect(open).toHaveBeenCalledWith(12)
 })
+
+test('사진 보기에서는 박스가 있는 첫 사진을 관찰해 미리보기를 요청한다', () => {
+  let fire: (el: Element) => void = () => {}
+  const observed: Element[] = []
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(cb: IntersectionObserverCallback) {
+        fire = (el) =>
+          cb(
+            [{ isIntersecting: true, target: el } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          )
+      }
+      observe(el: Element) {
+        observed.push(el)
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  )
+  const preview = vi.fn()
+  render(
+    <AlbumList albums={albums} flat preview={preview} onSelect={() => {}} />,
+  )
+  expect(observed.map((el) => el.tagName)).toEqual(['BUTTON', 'BUTTON'])
+  expect(preview).not.toHaveBeenCalled()
+  fire(observed[1])
+  expect(preview).toHaveBeenCalledWith(7)
+  vi.unstubAllGlobals()
+})

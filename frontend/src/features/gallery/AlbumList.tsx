@@ -33,14 +33,20 @@ export function AlbumList({
       (entries) => {
         for (const e of entries)
           if (e.isIntersecting) {
-            preview(Number((e.target as HTMLElement).dataset.origin))
+            preview(
+              Number(
+                e.target.closest<HTMLElement>('[data-origin]')?.dataset.origin,
+              ),
+            )
             observer.unobserve(e.target)
           }
       },
       { rootMargin: '220px' },
     )
     targets.forEach((el, i) => {
-      if (albums[i].photoCount > 1) observer.observe(el)
+      // flat의 li는 display: contents라 박스가 없어 교차가 잡히지 않는다
+      if (albums[i].photoCount > 1)
+        observer.observe(flat ? (el.firstElementChild ?? el) : el)
     })
     return () => observer.disconnect()
   }, [albums, flat, preview])
