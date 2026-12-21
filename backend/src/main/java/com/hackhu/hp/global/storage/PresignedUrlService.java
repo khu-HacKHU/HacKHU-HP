@@ -29,12 +29,25 @@ public class PresignedUrlService {
         this.bucket = bucket;
     }
 
-    public URL presignPhoto(String objectKey, Duration expiry) {
-        return presigner
-                .presignGetObject(request ->
-                        request.signatureDuration(expiry)
-                                .getObjectRequest(object -> object.bucket(bucket).key(objectKey)))
-                .url();
+    /**
+     * 로컬 S3 에뮬레이터 전용 사진 조회 주소. {@link #presignGet}처럼 {@code Content-Type}을 서명에 고정하되, 브라우저에서 바로 보여야
+     * 하므로 {@code attachment}는 붙이지 않는다.
+     */
+    public URL presignPhoto(String objectKey, String contentType, Duration expiry) {
+        GetObjectRequest objectRequest =
+                GetObjectRequest.builder()
+                        .bucket(bucket)
+                        .key(objectKey)
+                        .responseContentType(contentType)
+                        .build();
+
+        GetObjectPresignRequest presignRequest =
+                GetObjectPresignRequest.builder()
+                        .signatureDuration(expiry)
+                        .getObjectRequest(objectRequest)
+                        .build();
+
+        return presigner.presignGetObject(presignRequest).url();
     }
 
     public URL presignPut(String objectKey, String contentType, long sizeBytes, Duration expiry) {
