@@ -74,6 +74,21 @@ export async function logout(): Promise<void> {
   clearSession()
 }
 
+const mePath = '/api/v1/users/me'
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+) {
+  const token = await request<TokenResponse>(mePath + '/password', {
+    method: 'PUT',
+    body: { currentPassword, newPassword },
+  })
+  // 응답을 기다리는 동안 로그아웃했거나 다른 계정으로 전환했다면 덮어쓰지 않는다.
+  if (getSession()?.user.id === token.user.id)
+    setSession({ user: token.user, accessToken: token.accessToken })
+  return token.user
+}
+
 /** 회원 목록의 한 줄 (4-2-10). 승인, 역할 변경 응답도 같은 형식이다. */
 export type AdminUser = {
   id: number
@@ -97,45 +112,19 @@ export type AdminUserPage = {
 /**
  * 회원 목록을 받는다 (4-2-10). 운영진 이상이다. 탈퇴한 계정은 나오지 않는다.
  *
- * <p>`size`와 `sort`는 보내지 않는다. 서버 기본값이 20개, `createdAt,desc`이고 화면이 그대로
- * 쓴다. 보내면 기본값이 두 군데가 되어 한쪽만 바뀐다.
+ * <p>`size`는 서버 최대값 100으로 보낸다. 화면이 모든 쪽을 이어 받으므로 쪽이 작으면 왕복만
+ * 늘어난다. `sort`는 서버 기본값 `createdAt,desc`를 그대로 쓴다.
  */
 export function fetchAdminUsers(
   role: AuthUser['role'] | null,
   page: number,
+  signal?: AbortSignal,
 ): Promise<AdminUserPage> {
-  const query = new URLSearchParams({ page: String(page) })
+  const query = new URLSearchParams({ page: String(page), size: '100' })
   if (role !== null) query.set('role', role)
-  return request<AdminUserPage>(`/api/v1/admin/users?${query.toString()}`)
-}
-
-/** 가입을 승인한다 (4-2-11). 본문이 없다. 역할이 `MEMBER`가 된다. */
-export function approveUser(userId: number): Promise<AdminUser> {
-  return request<AdminUser>(`/api/v1/admin/users/${userId}/approve`, {
-    method: 'POST',
+  return request<AdminUserPage>(`/api/v1/admin/users?${query.toString()}`, {
+    signal,
   })
-}
-
-/** 가입을 거절한다 (4-2-12). 계정을 지운다. 같은 이메일로 다시 가입할 수 있다. */
-export function rejectUser(userId: number): Promise<void> {
-  return request<void>(`/api/v1/admin/users/${userId}/reject`, {
-    method: 'POST',
-  })
-}
-
-const mePath = '/api/v1/users/me'
-export async function changePassword(
-  currentPassword: string,
-  newPassword: string,
-) {
-  const token = await request<TokenResponse>(mePath + '/password', {
-    method: 'PUT',
-    body: { currentPassword, newPassword },
-  })
-  // 응답을 기다리는 동안 로그아웃했거나 다른 계정으로 전환했다면 덮어쓰지 않는다.
-  if (getSession()?.user.id === token.user.id)
-    setSession({ user: token.user, accessToken: token.accessToken })
-  return token.user
 }
 
 export type AssignableRole = Exclude<AdminUser['role'], 'PENDING'>
@@ -168,9 +157,23 @@ export async function adminDirectory(pending: boolean, signal: AbortSignal) {
   const rows = new Map<number, AdminUser>()
   let page = 0
   while (!signal.aborted) {
-    const data = await fetchAdminUsers(pending ? 'PENDING' : null, page)
+    const data = await fetchAdminUsers(pending ? 'PENDING' : null, page, signal)
     for (const u of data.content) rows.set(u.id, u)
     if (++page >= data.totalPages || !data.content.length) break
   }
   return Array.from(rows.values())
+}
+
+/** 가입을 승인한다 (4-2-11). 본문이 없다. 역할이 `MEMBER`가 된다. */
+export function approveUser(userId: number): Promise<AdminUser> {
+  return request<AdminUser>(`/api/v1/admin/users/${userId}/approve`, {
+    method: 'POST',
+  })
+}
+
+/** 가입을 거절한다 (4-2-12). 계정을 지운다. 같은 이메일로 다시 가입할 수 있다. */
+export function rejectUser(userId: number): Promise<void> {
+  return request<void>(`/api/v1/admin/users/${userId}/reject`, {
+    method: 'POST',
+  })
 }
