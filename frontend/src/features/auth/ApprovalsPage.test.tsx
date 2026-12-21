@@ -59,7 +59,8 @@ function renderPage(
   {
     restoring = false,
     members = false,
-  }: { restoring?: boolean; members?: boolean } = {},
+    path = members ? '/admin/members' : '/admin/approvals',
+  }: { restoring?: boolean; members?: boolean; path?: string } = {},
 ) {
   if (user !== null) setSession({ user, accessToken: 'token-1' })
   return render(
@@ -69,9 +70,7 @@ function renderPage(
         restoring,
       }}
     >
-      <MemoryRouter
-        initialEntries={[members ? '/admin/members' : '/admin/approvals']}
-      >
+      <MemoryRouter initialEntries={[path]}>
         <ApprovalsPage />
       </MemoryRouter>
     </AuthContext.Provider>,
@@ -390,6 +389,27 @@ test('검색에 가려진 선택도 검토하고 선택한 순서로만 일괄 �
     '/api/v1/admin/users/19/approve',
     '/api/v1/admin/users/17/approve',
   ])
+})
+test('담아 둔 선택은 Escape로 지우지 않는다', async () => {
+  await openList([pending(17, '송지우'), pending(18, '김수빈')])
+  fireEvent.click(screen.getByRole('button', { name: '일괄 승인' }))
+  fireEvent.click(
+    screen.getByText('user17@example.com', { selector: '.email' }),
+  )
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.getByText('1명 승인 검토')).toBeDefined()
+})
+test('주소 끝에 슬래시가 붙어도 회원 관리 탭을 연다', async () => {
+  const spy = vi
+    .fn()
+    .mockImplementation(always(pageOf([pending(17, '홍길동')])))
+  vi.stubGlobal('fetch', spy)
+  renderPage(makeUser(), { path: '/admin/members/' })
+  await waitFor(() => expect(spy).toHaveBeenCalled())
+  expect(String(spy.mock.calls[0][0])).not.toContain('role=PENDING')
+  expect(
+    document.querySelector('#directory')?.getAttribute('aria-current'),
+  ).toBe('page')
 })
 test('일괄 승인 도중 서버 오류가 나면 나머지를 멈추고 재조회한다', async () => {
   const list = [pending(17, '송지우'), pending(18, '김수빈')]

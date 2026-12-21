@@ -30,7 +30,7 @@ import {
   Icon,
   type Intent,
 } from './MemberDetails'
-import { roles, dateLabel } from './adminModel'
+import { roles, dateLabel, reduced } from './adminModel'
 import s from './admin.module.css'
 
 const media = () => window.matchMedia?.('(max-width:820px)')
@@ -39,8 +39,6 @@ function subscribe(fn: () => void) {
   q?.addEventListener?.('change', fn)
   return () => q?.removeEventListener?.('change', fn)
 }
-const reduced = () =>
-  window.matchMedia?.('(prefers-reduced-motion:reduce)').matches ?? false
 const size = 8
 type View = {
   q: string
@@ -68,7 +66,7 @@ export function ApprovalsPage() {
 }
 
 function AdminDesk({ actor }: { actor: AuthUser }) {
-  const pending = useLocation().pathname !== '/admin/members'
+  const pending = useLocation().pathname.replace(/\/$/, '') !== '/admin/members'
   const mode = pending ? 'approvals' : 'members'
   const navigate = useNavigate()
   const mobile = useSyncExternalStore(subscribe, () => !!media()?.matches)
@@ -144,8 +142,10 @@ function AdminDesk({ actor }: { actor: AuthUser }) {
         input?.focus()
         input?.select()
       }
-      if (e.key === 'Escape' && picked !== null) select(null)
-      else if (
+      // 담아 둔 선택은 Escape 한 번에 날리지 않는다. 비었을 때만 선택 모드를 끈다.
+      if (e.key === 'Escape' && picked !== null) {
+        if (!picked.length) select(null)
+      } else if (
         e.key === 'Escape' &&
         mobile &&
         e.target !== root.current?.querySelector('#query')

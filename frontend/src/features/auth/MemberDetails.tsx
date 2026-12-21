@@ -5,7 +5,7 @@ import type { AdminUser, AssignableRole } from './api'
 import { canChangeRole, canResetPassword } from './permissions'
 import signature from './white-hacker.svg'
 
-import { roles, dateLabel } from './adminModel'
+import { roles, dateLabel, reduced } from './adminModel'
 export type Intent = 'reject' | 'change' | 'reset' | 'batch'
 export function Icon({ path }: { path: string }) {
   return (
@@ -17,7 +17,9 @@ export function Icon({ path }: { path: string }) {
 const arrow = <Icon path="M4 12h16m-6-6 6 6-6 6" />
 function Moving({ value }: { value: string }) {
   const [pair, set] = useState({ current: value, previous: '' })
-  if (value !== pair.current) set({ current: value, previous: pair.current })
+  // 움직임 줄이기에서는 animationend가 오지 않아 이전 값이 남는다. 처음부터 두지 않는다.
+  if (value !== pair.current)
+    set({ current: value, previous: reduced() ? '' : pair.current })
   return (
     <span className="moving">
       {pair.previous && (
@@ -73,11 +75,13 @@ export function MemberDetails({
     </button>
   )
   const role = issued ? 'MEMBER' : u.role
-  const time = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Seoul',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(u.createdAt))
+  const time = Number.isNaN(Date.parse(u.createdAt))
+    ? ''
+    : new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Seoul',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(u.createdAt))
   async function copy() {
     try {
       await navigator.clipboard.writeText(u.email)
