@@ -14,6 +14,7 @@ import { AuthProvider } from './components/AuthProvider'
 import { RequiredChange } from './features/auth/RequiredChange'
 import { ApprovalsPage } from './features/auth/ApprovalsPage'
 import { LoginPage } from './features/auth/LoginPage'
+import { lazy, Suspense } from 'react'
 import { SignupPage } from './features/auth/SignupPage'
 import { NoticeDetailPage } from './features/board/NoticeDetailPage'
 import { NoticeListPage } from './features/board/NoticeListPage'
@@ -64,10 +65,11 @@ function App() {
             <Route
               path="/me"
               element={
-                <NotReady
-                  title="내 정보"
-                  body="이메일과 이름, 역할을 보고 비밀번호를 바꾸거나 탈퇴하는 화면입니다."
-                />
+                <Suspense
+                  fallback={<p role="status">내 정보를 불러오는 중입니다.</p>}
+                >
+                  <ProfilePage />
+                </Suspense>
               }
             />
 
@@ -98,5 +100,9 @@ function NotReady({ title, body }: { title: string; body: string }) {
     </section>
   )
 }
+
+const ProfilePage = lazy(async () => ({
+  default: (await import('./features/auth/ProfilePage')).ProfilePage,
+}))
 
 export default App

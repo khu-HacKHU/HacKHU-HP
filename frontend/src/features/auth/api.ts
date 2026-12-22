@@ -177,3 +177,15 @@ export function rejectUser(userId: number): Promise<void> {
     method: 'POST',
   })
 }
+
+/** 내 정보 (4-2-7). 로그인 응답의 사용자 정보에 가입일이 붙는다. */
+export type MyInfo = AuthUser & { createdAt: string }
+export function fetchMyInfo() {
+  return request<MyInfo>(mePath)
+}
+
+export async function withdraw(password: string) {
+  const id = getSession()?.user.id
+  await request<void>(mePath, { method: 'DELETE', body: { password } })
+  if (getSession()?.user.id === id) clearSession()
+}
