@@ -1,8 +1,30 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { NoticeListPage } from './NoticeListPage'
 import type { NoticePage } from './types'
+
+vi.mock('../../components/Modal', () => ({
+  Modal: ({ children }: { children: React.ReactNode }) => children,
+}))
+const auth = vi.hoisted(() => ({ role: null as string | null }))
+test('비회원이 공지 작성 주소를 열면 공개 목록으로 이동한다', async () => {
+  stubFetch(page())
+  render(
+    <MemoryRouter initialEntries={['/notice/new']}>
+      <Routes>
+        <Route path="/notice/new" element={<NoticeListPage creating />} />
+        <Route path="/notice" element={<p>목록 도착</p>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  expect(await screen.findByText('목록 도착')).toBeDefined()
+})
+vi.mock('../../lib/useAuth', () => ({
+  useAuth: () => ({
+    session: auth.role ? { user: { role: auth.role } } : null,
+  }),
+}))
 
 function notice(id: number, title: string) {
   return {
@@ -62,7 +84,23 @@ function disabledOf(name: string): boolean {
 
 beforeEach(() => {
   vi.unstubAllGlobals()
+  auth.role = null
 })
+
+test.each([null, 'PENDING', 'MEMBER', 'STAFF', 'ADMIN'])(
+  '공지 작성은 운영진과 관리자에게만 제목 옆에 표시한다 (%s)',
+  async (role) => {
+    auth.role = role
+    stubFetch(page())
+    renderList()
+    await screen.findByText('11월 정기 세미나 안내')
+    const action = screen.queryByRole('button', { name: '공지 작성' })
+    if (role === 'STAFF' || role === 'ADMIN') {
+      const heading = screen.getByRole('heading', { name: '공지' })
+      expect(action?.parentElement).toBe(heading.parentElement)
+    } else expect(action).toBeNull()
+  },
+)
 
 test('공지 제목과 작성자, 작성일이 보인다', async () => {
   stubFetch(page())
@@ -138,6 +176,23 @@ test('페이지 번호를 누르면 그 페이지를 부른다', async () => {
   })
 })
 
+test('페이지를 넘겨도 검색어를 유지한다', async () => {
+  stubFetch(page({ totalPages: 3 }))
+  renderList('/notice?q=세미나')
+
+  await screen.findByText('11월 정기 세미나 안내')
+  fireEvent.click(screen.getByRole('button', { name: '2' }))
+
+  await waitFor(() => {
+    expect(
+      screen.getByRole('button', { name: '2' }).getAttribute('aria-current'),
+    ).toBe('page')
+  })
+  expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe(
+    '세미나',
+  )
+})
+
 test('첫 페이지에서는 이전 버튼을 누를 수 없다', async () => {
   stubFetch(page({ totalPages: 3 }))
   renderList()
@@ -162,3 +217,60 @@ test('목록을 못 불러오면 안내와 다시 시도 버튼이 보인다', a
   expect(await screen.findByRole('alert')).toBeDefined()
   expect(screen.getByRole('button', { name: '다시 시도' })).toBeDefined()
 })
+
+test('검색은 현재 페이지에서 제목의 대소문자를 구분하지 않고 필터링한다', async () => {
+  const fetch = stubFetch(
+    page({ content: [notice(17, 'CTF 팀 모집'), notice(18, '세미나')] }),
+  )
+  renderList()
+  await screen.findByText('세미나')
+  const search = screen.getByRole('searchbox')
+  fireEvent.change(search, { target: { value: 'ctf' } })
+  expect(screen.getByText('CTF 팀 모집')).toBeDefined()
+  expect(screen.queryByText('세미나')).toBeNull()
+  fireEvent.change(search, { target: { value: '없는 제목' } })
+  expect(screen.getByText('일치하는 공지가 없습니다.')).toBeDefined()
+  fireEvent.change(search, { target: { value: '' } })
+  expect(screen.getByText('세미나')).toBeDefined()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+test.each(['/notice?q=기존', '/notice/new'])(
+  '등록한 공지의 ID로만 펼친다 (%s)',
+  async (url) => {
+    auth.role = 'STAFF'
+    const saved = notice(43, '새 공지')
+    let posted = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url, init) => {
+        if (init?.method === 'POST') {
+          posted = true
+          return Response.json({ ...saved, content: '내용' })
+        }
+        return Response.json(
+          posted ? page({ content: [notice(44, '다른 공지'), saved] }) : page(),
+        )
+      }),
+    )
+    render(
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route path="/notice" element={<NoticeListPage />} />
+          <Route path="/notice/new" element={<NoticeListPage creating />} />
+          <Route path="/notice/43" element={<p>새 공지 열림</p>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    if (url !== '/notice/new')
+      fireEvent.click(screen.getByRole('button', { name: '공지 작성' }))
+    fireEvent.change(screen.getByLabelText('제목'), {
+      target: { value: saved.title },
+    })
+    fireEvent.change(screen.getByLabelText('본문'), {
+      target: { value: '내용' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '게시하기' }))
+    expect(await screen.findByText('새 공지 열림')).toBeDefined()
+  },
+)

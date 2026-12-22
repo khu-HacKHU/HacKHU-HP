@@ -1,0 +1,176 @@
+html:has(.reader[open]) {
+  overflow: hidden;
+}
+.reader {
+  --size: min(880px, 92vw);
+  --gap: clamp(24px, 6vh, 76px);
+  background: transparent;
+  border: 0;
+  color: var(--ink);
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  inset: 0;
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.reader::backdrop {
+  background: var(--reader-shade);
+}
+.paper {
+  width: var(--size);
+  max-width: 100%;
+  margin: var(--gap) auto;
+  transform-origin: 0 0;
+  touch-action: pan-y pinch-zoom;
+}
+.stage {
+  isolation: isolate;
+  overflow: clip;
+  position: relative;
+  transform-origin: 0 0;
+}
+.old {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  animation: remove 0.6s forwards;
+}
+@keyframes remove {
+  0%,
+  98% {
+    visibility: visible;
+  }
+  100% {
+    visibility: hidden;
+  }
+}
+.reader article {
+  background: var(--panel);
+}
+.reader article {
+  padding: var(--space-8) 7% var(--space-4);
+}
+.old :is(h1, time) {
+  animation: fadeTitle 85ms both;
+}
+@keyframes fadeTitle {
+  to {
+    opacity: 0;
+  }
+}
+.stage:has(.old) + article .story {
+  animation-delay: 0.31s;
+}
+.story {
+  min-height: 9rem;
+  overflow-wrap: anywhere;
+  animation: appear 0.4s 0.1s both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.by {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  margin: 0 0 var(--space-4);
+}
+.copy {
+  white-space: pre-wrap;
+  line-height: 1.8;
+}
+.copy::first-line {
+  font-size: var(--text-lg);
+  font-weight: 650;
+  color: var(--ink);
+}
+.full {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: var(--space-6);
+}
+.reader nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  border-top: 1px solid var(--line-strong);
+  padding-top: var(--space-3);
+  margin-top: var(--space-6);
+}
+.reader button {
+  font: 600 1rem var(--sans);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+  color: inherit;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.reader nav button:nth-child(2) {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.reader button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.reader button span {
+  font-size: var(--text-xl);
+  color: var(--home-accent);
+  transition: transform 0.24s;
+}
+.reader nav button:hover span {
+  transform: translateX(4px);
+}
+.reader nav button:first-child:hover span {
+  transform: translateX(-4px);
+}
+.reader .close {
+  z-index: 2;
+  position: fixed;
+  top: calc(var(--gap) + var(--space-3));
+  right: calc((100% - var(--size)) / 2 + var(--space-3));
+  width: 44px;
+  background: var(--bg);
+  font: 2rem var(--sans);
+}
+.reader .close:hover {
+  color: var(--home-accent);
+}
+@media (max-width: 600px) {
+  .reader {
+    --size: 100%;
+    --gap: 0px;
+  }
+  .reader {
+    background: var(--panel);
+  }
+  .reader article {
+    padding: var(--space-6) 6%;
+  }
+  .reader button,
+  .reader nav button:nth-child(2) {
+    font-size: var(--text-xs);
+    gap: var(--space-1);
+  }
+}
+.stage > div:last-child {
+  z-index: 1;
+}
+.old {
+  z-index: 0;
+}

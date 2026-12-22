@@ -1,16 +1,24 @@
+import { PageMessage } from '../../components/Placeholder'
 /*
  * 공지 상세 화면 (#30).
  *
- * 누구나 본다 (board USER-STORIES 2절). 수정과 삭제 버튼은 #33에서 들어온다.
+ * 누구나 본다 (board USER-STORIES 2절).
  *
  * 본문은 글자로만 출력한다. dangerouslySetInnerHTML을 쓰지 않고 줄바꿈은 CSS로 보여 준다
  * (board backend 4-2, docs/security/secure-coding.md 4절, CWE-79).
  */
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useAuth } from '../../lib/useAuth'
+import { canEditNotice } from './permissions'
+import { NoticeEditor, Confirm } from './NoticeEditor'
+import m from './NoticeEditor.module.css'
+import { Link, useNavigate, useParams, useLocation } from 'react-router'
+import { NoticeReader } from './NoticeReader'
+import { posterImage } from '../../lib/poster'
+import { NoticeCover } from '../../components/NoticePoster'
 import { ApiError } from '../../lib/api'
 import { toDateText } from '../../lib/date'
-import { fetchNotice } from './api'
+import { fetchNotice, deleteNotice } from './api'
 import s from './board.module.css'
 import { isEdited, type Notice } from './types'
 
@@ -33,7 +41,22 @@ type Loaded = {
   result: Notice | 'missing' | 'failed'
 }
 
-export function NoticeDetailPage() {
+export function NoticeDetailPage({
+  overlay = false,
+  editing = false,
+  changed,
+}: {
+  overlay?: boolean
+  editing?: boolean
+  changed?: () => void
+}) {
+  const { session, restoring } = useAuth()
+  const navigate = useNavigate()
+  const [modal, open] = useState<{
+    id: number
+    mode: 'edit' | 'delete'
+  } | null>(null)
+  const location = useLocation()
   const noticeId = readNoticeId(useParams().noticeId)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const result =
@@ -59,6 +82,74 @@ export function NoticeDetailPage() {
     }
   }, [noticeId])
 
+  const post = result && typeof result === 'object' ? result : null
+  const canManage = post && canEditNotice(session?.user ?? null, post.author.id)
+  const actions = canManage && (
+    <div className={s.manage}>
+      <button onClick={() => open({ id: post.id, mode: 'edit' })}>수정</button>
+      <button onClick={() => open({ id: post.id, mode: 'delete' })}>
+        삭제
+      </button>
+    </div>
+  )
+  if (editing && post && !restoring && !canManage)
+    return <Dead message="이 공지를 고칠 권한이 없습니다." />
+  function closeEditor() {
+    open(null)
+    if (editing) void navigate(`/notice/${noticeId}`, { replace: true })
+  }
+  const editor = canManage && (editing || modal?.id === post.id) && (
+    <div className={m.root}>
+      {editing || modal?.mode === 'edit' ? (
+        <NoticeEditor
+          item={post}
+          draft={{ title: '', content: '' }}
+          close={closeEditor}
+          done={(saved) => {
+            if (!saved) return
+            setLoaded({ id: saved.id, result: saved })
+            closeEditor()
+            changed?.()
+            if (overlay) {
+              const entry = location.state
+              void navigate(location.pathname, {
+                replace: true,
+                state: {
+                  ...entry,
+                  items: entry.items.map((i: { id: number }) =>
+                    i.id === saved.id ? { ...i, title: saved.title } : i,
+                  ),
+                },
+              })
+            }
+          }}
+        />
+      ) : (
+        <Confirm
+          title={post.title}
+          close={() => open(null)}
+          remove={async () => {
+            await deleteNotice(post.id)
+            changed?.()
+            if (overlay) void navigate(-1)
+            else void navigate('/notice', { replace: true })
+          }}
+        />
+      )}
+    </div>
+  )
+  if (overlay && noticeId)
+    return (
+      <>
+        <NoticeReader
+          id={noticeId}
+          result={result}
+          entry={location.state}
+          actions={actions}
+        />
+        {editor}
+      </>
+    )
   // 주소가 글 번호 모양이 아니면 서버에 묻지 않는다. 없는 글과 같은 화면을 보여 준다.
   if (noticeId === null || result === 'missing') {
     return <Dead message="없는 공지입니다. 지워졌거나 주소가 잘못되었습니다." />
@@ -68,14 +159,6 @@ export function NoticeDetailPage() {
     return <Dead message="공지를 불러오지 못했습니다." />
   }
 
-  if (result === null) {
-    return (
-      <div className={s.page}>
-        <p className={s.empty}>공지를 불러오는 중입니다.</p>
-      </div>
-    )
-  }
-
   return (
     <div className={s.page}>
       <Link className={s.backLink} to="/notice">
@@ -83,18 +166,35 @@ export function NoticeDetailPage() {
       </Link>
 
       <article className={s.article}>
-        <h1 className={s.articleTitle}>{result.title}</h1>
+        {result === null ? (
+          <div className={s.reserve} role="status">
+            <p className={s.empty}>공지를 불러오는 중입니다.</p>
+          </div>
+        ) : (
+          <>
+            <NoticeCover notice={result} />
 
-        <p className={s.articleMeta}>
-          <span className={s.author}>{result.author.name}</span>
-          <time className={s.metaDate} dateTime={result.createdAt}>
-            {toDateText(result.createdAt)}
-          </time>
-          {/* 고친 적이 있으면 알린다 (4-2-4). 고친 시각이 아니라 고쳐졌다는 사실만 적는다. */}
-          {isEdited(result) && <span className={s.edited}>수정됨</span>}
-        </p>
+            <p className={s.articleMeta}>
+              <span className={s.author}>{result.author.name}</span>
+              <time className={s.metaDate} dateTime={result.createdAt}>
+                {toDateText(result.createdAt)}
+              </time>
+              {/* 고친 적이 있으면 알린다 (4-2-4). 고친 시각이 아니라 고쳐졌다는 사실만 적는다. */}
+              {isEdited(result) && <span className={s.edited}>수정됨</span>}
+            </p>
 
-        <div className={s.content}>{result.content}</div>
+            {posterImage(result.id) && (
+              <img
+                className={s.full}
+                src={posterImage(result.id)}
+                alt={result.title + ' 포스터'}
+              />
+            )}
+            {actions}
+            {editor}
+            <div className={s.content}>{result.content}</div>
+          </>
+        )}
       </article>
     </div>
   )
@@ -103,13 +203,12 @@ export function NoticeDetailPage() {
 /** 보여 줄 글이 없는 화면. 안내만 두지 않고 목록으로 돌아갈 길을 같이 준다 (5-3 표). */
 function Dead({ message }: { message: string }) {
   return (
-    <div className={s.page}>
-      <p className={s.warning} role="alert">
-        {message}
-      </p>
-      <Link className={s.button} to="/notice">
-        공지 목록으로
-      </Link>
-    </div>
+    <PageMessage
+      title="공지"
+      alert
+      body={message}
+      to="/notice"
+      action="공지 목록으로"
+    />
   )
 }

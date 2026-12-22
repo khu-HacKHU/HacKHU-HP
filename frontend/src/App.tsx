@@ -5,7 +5,7 @@
  * 화면은 Placeholder로 받는다. 메뉴에서 "없는 주소입니다"가 나오면 안 만든 것인지 주소가
  * 틀린 것인지 알 수 없다.
  */
-import { BrowserRouter, Link, Route, Routes } from 'react-router'
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router'
 import { Header } from './components/Header'
 import styles from './components/Placeholder.module.css'
 import { MemberOnly } from './components/Placeholder'
@@ -17,13 +17,45 @@ import { LoginPage } from './features/auth/LoginPage'
 import { lazy, Suspense } from 'react'
 import { SignupPage } from './features/auth/SignupPage'
 import { NoticeDetailPage } from './features/board/NoticeDetailPage'
+import { useState } from 'react'
 import { NoticeListPage } from './features/board/NoticeListPage'
 import { GalleryPage } from './features/gallery/GalleryPage'
 import { AboutPage } from './features/home/AboutPage'
 import { HomePage } from './features/home/HomePage'
 import './styles/tokens.css'
 
+function NoticeRoutes({
+  children,
+  changed,
+}: {
+  children: React.ReactNode
+  changed: () => void
+}) {
+  const location = useLocation()
+  const origin =
+    /^\/notice\/\d+$/.test(location.pathname) && location.state?.origin
+  const background =
+    typeof origin === 'string' &&
+    (/^\/notice(\?|$)/.test(origin) || origin === '/')
+      ? origin
+      : null
+  return (
+    <>
+      <Routes location={background ?? location}>{children}</Routes>
+      {background && (
+        <Routes>
+          <Route
+            path="/notice/:noticeId"
+            element={<NoticeDetailPage overlay changed={changed} />}
+          />
+        </Routes>
+      )}
+    </>
+  )
+}
+
 function App() {
+  const [revision, refresh] = useState(0)
   return (
     <BrowserRouter>
       <AuthProvider>
@@ -31,13 +63,21 @@ function App() {
         <PendingNotice />
         {/* 헤더의 "본문으로 건너뛰기"가 여기로 온다 (디자인 시스템 8절). */}
         <main id="main">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
+          <NoticeRoutes changed={() => refresh((v) => v + 1)}>
+            <Route path="/" element={<HomePage key={revision} />} />
             <Route path="/gallery" element={<GalleryPage />} />
             <Route path="/about" element={<AboutPage />} />
 
             {/* 공지는 공개다. 로그인하지 않은 방문자도 목록과 글을 본다 (board USER-STORIES 2절). */}
-            <Route path="/notice" element={<NoticeListPage />} />
+            <Route
+              path="/notice"
+              element={<NoticeListPage revision={revision} />}
+            />
+            <Route path="/notice/new" element={<NoticeListPage creating />} />
+            <Route
+              path="/notice/:noticeId/edit"
+              element={<NoticeDetailPage editing />}
+            />
             <Route path="/notice/:noticeId" element={<NoticeDetailPage />} />
 
             <Route
@@ -76,7 +116,7 @@ function App() {
             <Route path="/admin/approvals" element={<ApprovalsPage />} />
             <Route path="/admin/members" element={<ApprovalsPage />} />
             <Route path="*" element={<NotFound />} />
-          </Routes>
+          </NoticeRoutes>
         </main>
       </AuthProvider>
     </BrowserRouter>
