@@ -3,7 +3,7 @@ export type AlbumSummary = {
   id: number
   title: string
   eventDate: string
-  coverPhotoUrl: string
+  coverPhotoUrl: string | null
   //앨범의 사진 수 (backend 4-2 1절). 카드에 보여 준다 (UI-DESIGN-SYSTEM.md 6-6)
   photoCount: number
   createdAt: string
