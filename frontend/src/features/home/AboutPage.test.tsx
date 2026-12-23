@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { test, vi, expect } from 'vitest'
 import { AboutPage } from './AboutPage'
+import { GuideLibrary } from './GuideLibrary'
 
 const auth = vi.hoisted(() => ({
   session: null as object | null,
@@ -73,3 +74,28 @@ test.each([
     expect(container.querySelector('a[href="/notice"]')).toBeTruthy()
   },
 )
+
+test('자료 쪽을 넘기면 누른 버튼 대신 반대쪽 버튼이, PDF 링크는 그대로 포커스를 가진다', () => {
+  HTMLDialogElement.prototype.showModal ??= function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close ??= function () {
+    this.open = false
+  }
+  render(
+    <MemoryRouter>
+      <GuideLibrary initial={0} onClose={() => {}} />
+    </MemoryRouter>,
+  )
+  const next = screen.getByRole('button', { name: '다음 쪽' })
+  next.focus()
+  fireEvent.click(next)
+  const previous = screen.getByRole('button', { name: '이전 쪽' })
+  expect(document.activeElement).toBe(previous)
+
+  const pdf = screen.getByRole('link', { name: /PDF 받기/ })
+  pdf.focus()
+  fireEvent.keyDown(pdf, { key: 'ArrowLeft' })
+  expect(screen.getByText('1 / 2')).toBeDefined()
+  expect(document.activeElement).toBe(pdf)
+})

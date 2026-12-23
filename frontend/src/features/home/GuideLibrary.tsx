@@ -20,10 +20,13 @@ function Cover({ id, turn = 0 }: { id: number; turn?: number }) {
       '운영',
       '세미나',
     ] as const
+    // 앞 자료와 색이 겹치면 도형 무늬를 써서 같은 표지가 나오지 않게 한다.
+    const repeated = guides.findIndex((g) => g.color === color) !== id
     const draw = () =>
       paintPattern(canvas, {
         type: types[color],
         phase: phase.current,
+        geometryIndex: repeated ? id : undefined,
         pause: color === 5,
         variant: color === 4 ? 0 : color === 6 ? 1 : 2,
       })
@@ -99,7 +102,8 @@ function Reader({ id }: { id: number }) {
       }
     }
     dialog.addEventListener('keydown', move)
-    if (el.contains(document.activeElement))
+    // 방금 누른 버튼이 비활성화되면 반대쪽 버튼으로 옮긴다. PDF 링크의 포커스는 그대로 둔다.
+    if (el.querySelector('button:disabled') === document.activeElement)
       el.querySelector<HTMLButtonElement>('button:enabled')?.focus({
         preventScroll: true,
       })
