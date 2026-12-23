@@ -15,13 +15,7 @@ import { logout } from '../features/auth/api'
 import type { AuthUser } from '../lib/session'
 import { useAuth } from '../lib/useAuth'
 import s from './Header.module.css'
-
-const ROLE_LABEL: Record<AuthUser['role'], string> = {
-  PENDING: '승인 대기',
-  MEMBER: '동아리원',
-  STAFF: '운영진',
-  ADMIN: '관리자',
-}
+import { ROLE_LABEL } from './roleLabel'
 
 const ROLE_CLASS: Record<AuthUser['role'], string> = {
   PENDING: s.pending,
