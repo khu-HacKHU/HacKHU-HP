@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Oscilloscope traces on a technical graticule">
+  <defs>
+    <pattern id="grain" width="11" height="13" patternUnits="userSpaceOnUse">
+      <path d="M2 2h.8m5 7h.7m2-5h.5" stroke="#392541" stroke-width=".65" opacity=".27"/>
+    </pattern>
+    <pattern id="graticule" width="28" height="24" patternUnits="userSpaceOnUse" x="60" y="54">
+      <path d="M28 0H0v24" fill="none" stroke="#392541" stroke-width=".7" opacity=".42"/>
+      <circle cx="14" cy="12" r=".65" fill="#392541" opacity=".4"/>
+    </pattern>
+    <clipPath id="scope"><rect x="60" y="54" width="280" height="192" rx="3"/></clipPath>
+  </defs>
+  <path fill="#f1cfdc" d="M0 0h400v300H0z"/>
+  <path fill="url(#grain)" d="M0 0h400v300H0z"/>
+  <g fill="none" stroke="#392541" stroke-width="1" opacity=".7">
+    <path d="M26 54V26h28m292 0h28v28m0 192v28h-28m-292 0H26v-28"/>
+    <path d="M60 42h280m-280-4v8m56-8v8m56-8v8m56-8v8m56-8v8m56-8v8M49 54v192m-4-192h8m-8 48h8m-8 48h8m-8 48h8m-8 48h8"/>
+  </g>
+  <rect x="59" y="53" width="282" height="194" rx="4" fill="#f8dfe8" stroke="#392541" stroke-width="2.3"/>
+  <g clip-path="url(#scope)">
+    <path fill="url(#graticule)" d="M60 54h280v192H60z"/>
+    <path d="M60 150h280m-140-96v192" stroke="#392541" stroke-width="1.4" opacity=".61"/>
+    <path d="M60 150h280m-140-96v192" stroke="#f8dfe8" stroke-dasharray="4 3" stroke-width=".7"/>
+    <path d="M56 183h32v-65h56v65h56v-65h56v65h56v-65h35" fill="none" stroke="#806080" stroke-width="2.9" stroke-linecap="square" stroke-dasharray="4 3"/>
+    <path d="M56 170c20 12 39 5 54-22 15-27 29-59 48-59 27 0 34 82 56 107 20 23 37 13 56-24 18-35 30-73 49-73 11 0 20 13 28 39" fill="none" stroke="#f8dfe8" stroke-width="8"/>
+    <path d="M56 170c20 12 39 5 54-22 15-27 29-59 48-59 27 0 34 82 56 107 20 23 37 13 56-24 18-35 30-73 49-73 11 0 20 13 28 39" fill="none" stroke="#392541" stroke-width="4"/>
+    <path d="M158 72v34m-9-17h18m152-7v34m-9-17h18" fill="none" stroke="#392541" stroke-width="1.2"/>
+    <g fill="#f8dfe8" stroke="#392541" stroke-width="1.8">
+      <circle cx="158" cy="89" r="4"/>
+      <circle cx="319" cy="99" r="4"/>
+    </g>
+  </g>
+  <g fill="#392541">
+    <circle cx="354" cy="102" r="3"/>
+    <circle cx="354" cy="150" r="3"/>
+    <circle cx="354" cy="198" r="3"/>
+  </g>
+</svg>

@@ -1,10 +1,8 @@
 :root {
-  --home-width: min(86%, 1290px);
   --home-accent: #ccadff;
   --gallery-gap: 4.875rem;
   --gallery-shadow: 0 8px 22px #03031466, 0 0 0 1px #eeeaff42;
   --gallery-screen: #08081a;
-  --space-5: 1.25rem;
   --board-726c91: #726c91;
   --board-ada9c8: #ada9c8;
   --board-211238: #211238;
