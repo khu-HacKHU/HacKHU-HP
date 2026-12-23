@@ -87,7 +87,7 @@ public class InitialAdminService implements SmartInitializingSingleton {
 
             if (userRepository.countByRoleAndWithdrawnAtIsNull(Role.ADMIN) > 0) {
                 if (!values.isEmpty()) {
-                    log.warn("활성 관리자가 이미 있어 INITIAL_ADMIN_* 값을 쓰지 않았습니다. 시크릿에서 지우세요.");
+                    log.warn("활성 관리자가 이미 있어 INITIAL_ADMIN_* 값을 쓰지 않았습니다. 시크릿 항목은 두고 값만 비우세요.");
                 }
                 return Outcome.ADMIN_EXISTS;
             }
@@ -122,7 +122,7 @@ public class InitialAdminService implements SmartInitializingSingleton {
                                     passwordEncoder.encode(request.password())));
             // 이메일과 이름은 로그에 남기지 않는다 (5-1-9, CWE-532).
             log.info("처음 관리자를 만들었습니다: userId={}", admin.getId());
-            log.warn("관리자가 첫 로그인에서 비밀번호를 바꾼 뒤 INITIAL_ADMIN_* 시크릿을 지우세요.");
+            log.warn("관리자가 첫 로그인에서 비밀번호를 바꾼 뒤 INITIAL_ADMIN_* 시크릿은 항목을 두고 값만 비우세요.");
             return Outcome.CREATED;
         });
     }
