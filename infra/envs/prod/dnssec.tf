@@ -1,5 +1,5 @@
 # Route 53은 us-east-1의 비대칭 서명 키만 지원한다.
-resource "aws_kms_key" "dnssec" {
+resource "aws_kms_key" "dnssec" { # nosemgrep: terraform.aws.security.aws-kms-no-rotation.aws-kms-no-rotation — AWS는 비대칭 키 자동 교체를 지원하지 않아 infra/DNSSEC.md 절차로 교체한다.
   region                   = "us-east-1"
   description              = "Route 53 DNSSEC for khuhackhu.kr"
   customer_master_key_spec = "ECC_NIST_P256"
