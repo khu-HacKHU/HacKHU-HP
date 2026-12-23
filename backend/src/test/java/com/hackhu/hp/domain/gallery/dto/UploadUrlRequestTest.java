@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -48,6 +49,19 @@ class UploadUrlRequestTest {
     void 사진이_없으면_거부한다() {
         assertEquals(
                 Set.of("files"), violatedFields(new UploadUrlRequest(Collections.emptyList())));
+    }
+
+    @Test
+    void 사진_목록_자체가_없으면_거부한다() {
+        assertEquals(Set.of("files"), violatedFields(new UploadUrlRequest(null)));
+    }
+
+    @Test
+    void 사진_한_칸이_비어_있으면_거부한다() {
+        UploadUrlRequest request =
+                new UploadUrlRequest(Arrays.asList((UploadUrlRequest.FileSpec) null));
+
+        assertEquals(Set.of("files[0].<list element>"), violatedFields(request));
     }
 
     @Test

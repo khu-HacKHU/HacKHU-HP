@@ -61,7 +61,7 @@ Docker가 필요하다. 조회 API 테스트는 Testcontainers로 PostgreSQL 17�
 
 테스트 클래스는 `GalleryUploadApiTest`(권한 거부), `GalleryUploadServiceTest`(주소 발급과 횟수 제한), `UploadUrlRequestTest`·`AlbumCreateRequestTest`(요청 검증), `AlbumCommandServiceTest`(앨범 생성 순서)다. S3와 발급 기록은 대역으로 둔다.
 
-확정 단계(소유자 확인, 매직바이트 재검증)는 `global/storage`가 맡아 6-4-3에 따로 적는다. 6-1 실행 명령에는 들어가지 않는다.
+확정 단계(소유자 확인, 매직바이트 재검증)는 `global/storage`가 맡아 6-4-4에 따로 적는다. 6-1 실행 명령에는 들어가지 않는다.
 
 <br>
 
@@ -75,7 +75,9 @@ Docker가 필요하다. 조회 API 테스트는 Testcontainers로 PostgreSQL 17�
 | 운영진이 발급받음 | 200 | 5-1 1절 | 통과 |
 | 요청 본문에 `uploaderId`를 넣음 | 무시하고 인증 정보의 사용자 ID로 발급함 | 5-1 4절 | 통과 |
 | 파일 2개를 요청함 | `uploadId` 2개, 발급 기록 2건 | 4-2 3절 | 통과 |
+| `files`가 비었음 | 400 `INVALID_INPUT` (`files`) | 5-3-2 | 통과 |
 | `files`가 없음 | 400 `INVALID_INPUT` (`files`) | 5-3-2 | 통과 |
+| `files` 한 칸이 `null`임 | 400 `INVALID_INPUT` (`files[0].<list element>`) | 5-3-2 | 통과 |
 | `files`가 스물한 개임 | 400 `INVALID_INPUT` (`files`) | 5-3-2 | 통과 |
 | `files`가 스무 개임 | 요청 검증을 통과함 | 5-1 2절 | 통과 |
 | `contentType`이 비었음 | 400 `INVALID_INPUT` (`files[0].contentType`) | 5-3-2 | 통과 |
@@ -83,18 +85,18 @@ Docker가 필요하다. 조회 API 테스트는 Testcontainers로 PostgreSQL 17�
 | `size`가 0 이하임 | 400 `INVALID_INPUT` (`files[0].size`) | 5-3-2 | 통과 |
 | `size`가 10MB를 넘음 | 400 `GALLERY_FILE_TOO_LARGE`, 서명을 만들지 않음 | 5-3-2 | 통과 |
 
-`size`가 presigned PUT 서명에 실제로 들어가는지는 6-4-4에서 확인한다.
+`size`가 presigned PUT 서명에 실제로 들어가는지는 6-4-5에서 확인한다.
 
 <br>
 
 #### 6-4-2 발급 횟수 제한
 
-분당 창과 시간당 창을 각각 따로 확인한다. 분당 5회 x 20장이면 1분 안에 시간당 한도 100장을 꼭 맞게 채우므로, 그 뒤 1분만 넘기면 호출 한도는 풀리고 거부는 시간당 한도가 한 것이 된다. 시계는 서버 시계 빈을 `MutableClock`으로 바꿔 옮긴다.
+분당 창과 시간당 창을 각각 따로 확인한다. 분당 5회 x 20장이면 1분 안에 시간당 한도 100장을 꼭 맞게 채우므로, 그 뒤 분당 창을 넘기면 호출 한도는 풀리고 거부는 시간당 한도가 한 것이 된다. 창의 경계는 창 안이라 정확히 1분은 아직 호출 한도 안이고, 1분 1초부터 풀린다. 시계는 서버 시계 빈을 `MutableClock`으로 바꿔 옮긴다.
 
 | 케이스 | 기대 | 근거 | 통과 |
 |---|---|---|---|
 | 1분 안에 6번째로 호출함 | 429 `GALLERY_TOO_MANY_REQUESTS` | 5-3-2 | 통과 |
-| 100장을 채우고 1분 뒤 1장을 더 요청함 | 429 `GALLERY_TOO_MANY_REQUESTS` | 5-3-2 | 통과 |
+| 100장을 채우고 1분 1초 뒤 1장을 더 요청함 | 429 `GALLERY_TOO_MANY_REQUESTS`, 거부한 것은 시간당 한도임 | 5-3-2 | 통과 |
 | 100장을 채우고 정확히 1시간 뒤 | 429, 창의 경계는 아직 창 안임 | 5-3-2 | 통과 |
 | 100장을 채우고 1시간 1초 뒤 | 발급함 | 5-3-2 | 통과 |
 | 100장을 채운 사용자와 다른 사용자 | 발급함, 한도는 사용자별로 셈 | 5-1 4절 | 통과 |

@@ -112,11 +112,11 @@ class GalleryUploadServiceTest {
         assertEquals("GALLERY_TOO_MANY_REQUESTS", thrown.getErrorCode().code());
     }
 
-    /** 분당 5회 x 20장이면 1분 안에 시간당 한도를 정확히 채운다. 그 뒤 1분을 넘겨 호출 한도만 풀어주면, 거부는 시간당 한도가 한 것이다. */
+    /** 분당 5회 x 20장이면 1분 안에 시간당 한도를 정확히 채운다. 그 뒤 분당 창을 넘겨 호출 한도만 풀어주면, 거부는 시간당 한도가 한 것이다. */
     @Test
     void 시간당_발급_파일_한도를_넘으면_거부한다() {
         fillHourlyFileQuota();
-        clock.advance(Duration.ofMinutes(1));
+        clock.advance(Duration.ofMinutes(1).plusSeconds(1));
 
         BusinessException thrown =
                 assertThrows(
@@ -137,6 +137,7 @@ class GalleryUploadServiceTest {
         assertEquals(1, service.issueUploadUrls(USER_ID, oneFile()).uploads().size());
     }
 
+    /** 여기서는 분당 창을 넘기지 않는다. 경계에 세워 두면 두 창이 모두 살아 있어, 한도를 사용자별로 세지 않는 구현은 어느 창에서든 걸린다. */
     @Test
     void 발급_파일_한도는_사용자별로_센다() {
         fillHourlyFileQuota();
