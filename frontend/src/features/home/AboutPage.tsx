@@ -7,6 +7,9 @@ import { GuideLibrary, GuideButton } from './GuideLibrary'
 
 import s from './AboutPage.module.css'
 
+// 동아리 공용 연락처 (home/USER-STORIES 2절). 개인 연락처는 넣지 않는다.
+const contactEmail = 'khuhackhu@gmail.com'
+
 const activities = [
   {
     title: '포너블 스터디',
@@ -89,6 +92,13 @@ function Join() {
             <Link to="/notice">
               공지 보러 가기 <span aria-hidden="true">↗</span>
             </Link>
+          </div>
+        </details>
+        <details open>
+          <summary>더 궁금한 점은 어디에 문의하나요?</summary>
+          <div>
+            <p>동아리 이메일로 문의해 주세요.</p>
+            <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
           </div>
         </details>
       </div>

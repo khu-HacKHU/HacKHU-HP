@@ -25,6 +25,13 @@ test('하단 홈 링크에 홈과 같은 워드마크만 표시한다', () => {
   expect(link.textContent).toBe('')
 })
 
+test('문의 이메일을 펼치지 않아도 볼 수 있다', () => {
+  renderAbout()
+  const link = screen.getByRole('link', { name: 'khuhackhu@gmail.com' })
+  expect(link.getAttribute('href')).toBe('mailto:khuhackhu@gmail.com')
+  expect(link.closest('details')?.open).toBe(true)
+})
+
 test('활동을 키보드로 바꾸면 설명과 공개 자료가 같이 바뀐다', () => {
   renderAbout()
   const panel = within(screen.getByRole('group', { name: '활동 선택' }))
