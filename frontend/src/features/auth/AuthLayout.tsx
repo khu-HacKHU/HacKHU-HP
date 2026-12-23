@@ -1,4 +1,3 @@
-import '../../styles/access.css'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { createHood } from './hood'

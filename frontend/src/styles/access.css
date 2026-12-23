@@ -1,8 +1,0 @@
-:root {
-  --home-width: min(86%, 1290px);
-  --home-gap: 6%;
-  --home-accent: #ccadff;
-  --auth-disabled: #302c49;
-  --auth-muted: #bfbbd5;
-  --home-rule: #827e97;
-}
