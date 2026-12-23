@@ -63,7 +63,7 @@
 
 | 이름 | 값 | 쓰는 곳 |
 |---|---|---|
-| `home-width` | `min(86%, 1290px)` | 본문 폭 |
+| `home-width` | `min(86%, 1290px)` <br> 화면 폭 1080px 이하는 90%, 720px 이하는 88% | 본문, 헤더, 헤더 아래 안내 띠의 폭 |
 | `home-gap` | `6%` | 두 칸 배치의 칸 사이 |
 | `home-accent` | `#ccadff` | 링크, 결과 문구, 주요 버튼 배경 |
 | `home-rule` | `#827e97` | 카드와 입력 줄의 구분선 |
@@ -113,11 +113,11 @@
 
 | 이름 | 값 |
 |---|---|
-| 간격 | `space-1` 0.25rem, `space-2` 0.5rem, `space-3` 0.75rem, `space-4` 1rem, `space-6` 1.5rem, `space-8` 2rem, `space-12` 3rem, `space-16` 4rem, `space-24` 6rem <br> 이 9개 밖의 이름(`space-5`, `space-10` 등)은 없음 |
+| 간격 | `space-1` 0.25rem, `space-2` 0.5rem, `space-3` 0.75rem, `space-4` 1rem, `space-5` 1.25rem, `space-6` 1.5rem, `space-8` 2rem, `space-12` 3rem, `space-16` 4rem, `space-24` 6rem <br> 이 10개 밖의 이름(`space-7`, `space-10` 등)은 없음 |
 | `radius` | 6px (폼 카드, 버튼, 입력창, 사진 틀) <br> 배지와 페이지 번호는 4px |
 | `radius-card` | 14px (메인 화면과 소개 화면의 카드) |
 | `measure` | 68ch (긴 글 본문 최대 폭) |
-| 페이지 최대 폭 | 76rem |
+| 페이지 폭 | `home-width` (2절) <br> 아직 옮기지 않은 화면은 `page-max` 76rem을 씀. 새 화면에는 쓰지 않음 |
 | 좌우 여백 | `space-6`(24px) ~ `space-16`(64px). 화면이 넓어지면 같이 넓어짐 |
 | 섹션 위아래 여백 | `space-12`(48px) ~ `space-24`(96px) |
 | 헤더 높이 | 4.5rem. 화면 폭이 940px보다 좁으면 4rem. 섹션 높이를 계산할 때 이 값을 뺌 |
