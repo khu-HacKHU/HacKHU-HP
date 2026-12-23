@@ -8,3 +8,8 @@
   color: var(--ink);
   font-size: var(--text-sm);
 }
+
+/* 승인 상태를 로그인 완료 문구에서 안내하는 동안 후디 위치를 유지한다. */
+.notice:has(+ main [data-login-success]) {
+  display: none;
+}

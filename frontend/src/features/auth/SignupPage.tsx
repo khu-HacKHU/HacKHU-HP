@@ -6,13 +6,11 @@
 import { useId, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '../../lib/api'
+import { AuthLayout, Field, Submit } from './AuthLayout'
 import s from './AuthForm.module.css'
 import { signup } from './api'
 
 export function SignupPage() {
-  const emailId = useId()
-  const nameId = useId()
-  const passwordId = useId()
   const errorId = useId()
 
   const [email, setEmail] = useState('')
@@ -32,6 +30,7 @@ export function SignupPage() {
     setSending(true)
     try {
       await signup({ email, name, password })
+      setPassword('')
       setDone(true)
     } catch (caught) {
       setError(caught instanceof Error ? caught : new Error('알 수 없는 오류'))
@@ -41,41 +40,34 @@ export function SignupPage() {
 
   if (done) {
     return (
-      <div className={s.page}>
-        <section className={s.card} data-enter="">
-          <p className={s.sectionLabel}>
-            <span className={s.dot} aria-hidden="true" />
-            SIGNUP
-          </p>
-          <h1 className={s.title}>가입 신청을 받았습니다</h1>
+      <AuthLayout signup complete>
+        <h1 className={s.title}>가입 신청을 받았습니다</h1>
 
-          <ol className={s.steps}>
-            <li className={s.step}>
-              <span className={s.stepNumber}>01</span>
-              <span>가입 신청</span>
-            </li>
-            <li className={`${s.step} ${s.stepNow}`}>
-              <span className={s.stepNumber}>02</span>
-              <span>운영진 승인 대기</span>
-            </li>
-            <li className={s.step}>
-              <span className={s.stepNumber}>03</span>
-              <span>동아리원</span>
-            </li>
-          </ol>
+        <ol className={s.steps}>
+          <li className={s.step}>
+            <span className={s.stepNumber}>01</span>
+            <span>가입 신청</span>
+          </li>
+          <li className={`${s.step} ${s.stepNow}`}>
+            <span className={s.stepNumber}>02</span>
+            <span>운영진 승인 대기</span>
+          </li>
+          <li className={s.step}>
+            <span className={s.stepNumber}>03</span>
+            <span>동아리원</span>
+          </li>
+        </ol>
 
-          {/* 여러 문장인 서술은 문장마다 줄을 바꾼다. */}
-          <p className={s.notice}>
-            운영진이 승인하면 동아리원이 됩니다.
-            <br />
-            승인 전에는 공개된 글만 볼 수 있습니다.
-          </p>
-          <p className={s.footer}>
-            기다리는 동안 <Link to="/login">로그인</Link>해서 상태를 볼 수
-            있습니다.
-          </p>
-        </section>
-      </div>
+        <p className={s.notice}>
+          운영진이 승인하면 동아리원이 됩니다.
+          <br />
+          승인 전에는 공개된 글만 볼 수 있습니다.
+        </p>
+        <p className={s.footer}>
+          기다리는 동안 <Link to="/login">로그인</Link>해서 상태를 볼 수
+          있습니다.
+        </p>
+      </AuthLayout>
     )
   }
 
@@ -83,125 +75,51 @@ export function SignupPage() {
   const summary = error === null ? null : summaryOf(error)
 
   return (
-    <div className={s.page}>
-      <section className={s.card} data-enter="">
-        <p className={s.sectionLabel}>
-          <span className={s.dot} aria-hidden="true" />
-          SIGNUP
-        </p>
-        <h1 className={s.title}>회원가입</h1>
-        <p className={s.lead}>
-          가입 신청 후 운영진의 승인을 거쳐 계정을 이용할 수 있습니다.
-          <br />
-          이름은 가입 확인을 위해 실명으로 입력해 주세요.
-        </p>
+    <AuthLayout signup>
+      <p className={s.lead}>
+        홈페이지 가입과 동아리 지원은 별개예요.
+        <br />
+        운영진이 승인하면 회원 게시판을 이용할 수 있어요.
+      </p>
+      <form onChange={() => setError(null)} onSubmit={onSubmit} noValidate>
+        <div className={s.feedback}>
+          <div>
+            {summary !== null && (
+              <p className={s.alert} id={errorId} role="alert">
+                {summary}
+              </p>
+            )}
+          </div>
+        </div>
 
-        <form className={s.form} onSubmit={onSubmit} noValidate>
-          {summary !== null && (
-            <p className={s.alert} id={errorId} role="alert">
-              {summary}
-            </p>
-          )}
-
-          <Field
-            id={emailId}
-            label="이메일"
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={setEmail}
-            reason={apiError?.reasonFor('email') ?? null}
-            describedBy={summary !== null ? errorId : undefined}
-          />
-
-          <Field
-            id={nameId}
-            label="이름"
-            type="text"
-            autoComplete="name"
-            value={name}
-            onChange={setName}
-            reason={apiError?.reasonFor('name') ?? null}
-            hint="1~30자"
-          />
-
-          <Field
-            id={passwordId}
-            label="비밀번호"
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={setPassword}
-            reason={apiError?.reasonFor('password') ?? null}
-          />
-
-          <button className={s.primary} type="submit" disabled={!canSubmit}>
-            {sending ? '가입하는 중' : '가입하기'}
-          </button>
-        </form>
-
-        <p className={s.footer}>
-          이미 계정이 있다면 <Link to="/login">로그인</Link>하세요.
-        </p>
-      </section>
-    </div>
+        <Field
+          signup
+          name="email"
+          value={email}
+          onChange={setEmail}
+          reason={apiError?.reasonFor('email')}
+          errorId={summary !== null ? errorId : undefined}
+        />
+        <Field
+          signup
+          name="name"
+          value={name}
+          onChange={setName}
+          reason={apiError?.reasonFor('name')}
+        />
+        <Field
+          signup
+          email={email}
+          name="password"
+          value={password}
+          onChange={setPassword}
+          reason={apiError?.reasonFor('password')}
+        />
+        <Submit signup enabled={canSubmit} busy={sending} />
+      </form>
+    </AuthLayout>
   )
 }
-
-type FieldProps = {
-  id: string
-  label: string
-  type: string
-  autoComplete: string
-  value: string
-  onChange: (value: string) => void
-  reason: string | null
-  hint?: string
-  describedBy?: string
-}
-
-function Field(props: FieldProps) {
-  const reasonId = `${props.id}-reason`
-  const hintId = `${props.id}-hint`
-  const describedBy =
-    [
-      props.reason !== null ? reasonId : null,
-      props.hint !== undefined ? hintId : null,
-      props.describedBy ?? null,
-    ]
-      .filter((it) => it !== null)
-      .join(' ') || undefined
-
-  return (
-    <div className={s.field}>
-      <label className={s.label} htmlFor={props.id}>
-        {props.label}
-      </label>
-      <input
-        className={s.input}
-        id={props.id}
-        name={props.id}
-        type={props.type}
-        autoComplete={props.autoComplete}
-        value={props.value}
-        onChange={(event) => props.onChange(event.target.value)}
-        aria-invalid={props.reason !== null}
-        aria-describedby={describedBy}
-      />
-      {props.hint !== undefined && (
-        <span className={s.hint} id={hintId}>
-          {props.hint}
-        </span>
-      )}
-      {props.reason !== null && (
-        <span className={s.fieldError} id={reasonId}>
-          {props.reason}
-        </span>
-      )}
-    </div>
-  )
-}
-
 function summaryOf(error: Error): string {
   if (!(error instanceof ApiError)) {
     return '연결하지 못했습니다. 잠시 후 다시 시도해 주세요.'
