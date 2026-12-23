@@ -4,16 +4,17 @@
  * 실패는 이유를 가리지 않고 같은 안내를 보여 준다. 서버가 이메일 없음과 비밀번호 틀림을
  * 같은 401로 주기 때문이고, 나누어 보여 주면 계정이 있는지 알려 주게 된다 (auth 4-2-4).
  */
-import { useId, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import { unlockDuration } from './hood'
+import { useNavigate } from 'react-router'
 import { ApiError } from '../../lib/api'
+import { AuthLayout, Field, Submit } from './AuthLayout'
 import s from './AuthForm.module.css'
 import { login } from './api'
 
 export function LoginPage() {
   const navigate = useNavigate()
-  const emailId = useId()
-  const passwordId = useId()
+
   const errorId = useId()
 
   const [email, setEmail] = useState('')
@@ -21,6 +22,13 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
 
+  const [complete, setComplete] = useState(false)
+  const [pending, setPending] = useState(false)
+  useEffect(() => {
+    if (!complete) return
+    const timer = window.setTimeout(() => navigate('/'), unlockDuration + 140)
+    return () => window.clearTimeout(timer)
+  }, [complete, navigate])
   const canSubmit = email.trim() !== '' && password !== '' && !sending
 
   async function onSubmit(event: FormEvent) {
@@ -31,7 +39,16 @@ export function LoginPage() {
     try {
       const user = await login(email, password)
       // 임시 비밀번호로 로그인하면 비밀번호를 바꿀 때까지 다른 화면을 쓸 수 없다 (auth 4-2-4).
-      navigate(user.mustChangePassword ? '/password' : '/')
+      if (
+        user.mustChangePassword ||
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      ) {
+        navigate(user.mustChangePassword ? '/password' : '/')
+        return
+      }
+      setPassword('')
+      setPending(user.role === 'PENDING')
+      setComplete(true)
     } catch (caught) {
       setError(messageOf(caught))
       setSending(false)
@@ -39,68 +56,43 @@ export function LoginPage() {
   }
 
   return (
-    <div className={s.page}>
-      <section className={s.card} data-enter="">
-        <p className={s.sectionLabel}>
-          <span className={s.dot} aria-hidden="true" />
-          LOGIN
-        </p>
-        <h1 className={s.title}>로그인</h1>
-
-        <form className={s.form} onSubmit={onSubmit} noValidate>
-          {error !== null && (
-            <p className={s.alert} id={errorId} role="alert">
-              {error}
-            </p>
-          )}
-
-          <div className={s.field}>
-            <label className={s.label} htmlFor={emailId}>
-              이메일
-            </label>
-            <input
-              className={s.input}
-              id={emailId}
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              aria-invalid={error !== null}
-              aria-describedby={error !== null ? errorId : undefined}
-            />
+    <AuthLayout complete={complete}>
+      {complete ? (
+        <div role="status">
+          <h1 className={s.title}>로그인 완료</h1>
+          <p className={s.lead}>
+            {pending ? '승인 대기 중입니다. ' : ''}홈으로 이동합니다.
+          </p>
+        </div>
+      ) : (
+        <form onChange={() => setError(null)} onSubmit={onSubmit} noValidate>
+          <div className={s.feedback}>
+            <div>
+              {error !== null && (
+                <p className={s.alert} id={errorId} role="alert">
+                  {error}
+                </p>
+              )}
+            </div>
           </div>
-
-          <div className={s.field}>
-            <label className={s.label} htmlFor={passwordId}>
-              비밀번호
-            </label>
-            <input
-              className={s.input}
-              id={passwordId}
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              aria-invalid={error !== null}
-              aria-describedby={error !== null ? errorId : undefined}
-            />
-          </div>
-
-          <button className={s.primary} type="submit" disabled={!canSubmit}>
-            {sending ? '로그인하는 중' : '로그인'}
-          </button>
+          <Field
+            name="email"
+            value={email}
+            onChange={setEmail}
+            errorId={error !== null ? errorId : undefined}
+          />
+          <Field
+            name="password"
+            value={password}
+            onChange={setPassword}
+            errorId={error !== null ? errorId : undefined}
+          />
+          <Submit enabled={canSubmit} busy={sending} />
         </form>
-
-        <p className={s.footer}>
-          계정이 없다면 <Link to="/signup">가입</Link>하세요.
-        </p>
-      </section>
-    </div>
+      )}
+    </AuthLayout>
   )
 }
-
 function messageOf(caught: unknown): string {
   if (caught instanceof ApiError) {
     if (caught.status === 429) {
