@@ -1,5 +1,13 @@
 // 후디의 가로 단면을 한 번만 추출하고 같은 선을 원형으로 감아 열쇠구멍을 만든다.
 export const unlockDuration = 1470
+// 캔버스에 쓰는 색 (UI-DESIGN-SYSTEM 2절). 바탕은 tokens.css의 --bg와 같은 값이다.
+const inks = ['#e8d5ff', '#b579ff', '#ae79fa', '#faf6ff', '#c7a9ff']
+const threadInk = '#160d36c9'
+const threadInkCompact = '#180d3955'
+const keyholeInk = '#0f1022'
+function paint(gradient: CanvasGradient, stops: number[]) {
+  stops.forEach((stop, i) => gradient.addColorStop(stop, inks[i]))
+}
 export function createHood(canvas: HTMLCanvasElement) {
   const context = canvas.getContext('2d')
   if (!context) return
@@ -21,21 +29,32 @@ export function createHood(canvas: HTMLCanvasElement) {
     y = 480
   let rows: { v: number; ranges: number[][] }[] = [],
     compact = false
+  // 창 크기가 바뀌면 캔버스 크기만 맞춘다. 단면은 처음과 compact가 바뀔 때만 추출한다.
   function trace() {
     if (!img.naturalWidth) return
-    compact = canvas.clientWidth < 235
+    const small = canvas.clientWidth < 235
     const res = Math.min(
       1152,
       Math.round(canvas.getBoundingClientRect().width * devicePixelRatio),
     )
-    if (!res || (res === canvas.width && rows.length)) return
+    const stale = !rows.length || small !== compact
+    if (!res || (res === canvas.width && !stale)) return
+    if (stale) extract(small)
+    if (!rows.length) return
     canvas.width = canvas.height = res
+    // 전환 첫 장면은 이전 단면으로 그린 것이라 다시 그리게 한다.
+    sheet.width = 0
     ctx.setTransform(res / size, 0, 0, res / size, 0, 0)
     ctx.imageSmoothingQuality = 'high'
+    render()
+    canvas.dataset.ready = 'true'
+  }
+  function extract(small: boolean) {
     const buffer = document.createElement('canvas')
     buffer.width = buffer.height = size
     const ink = buffer.getContext('2d')
     if (!ink) return
+    compact = small
     ink.drawImage(img, 0, 0, size, size)
     const raw = ink.getImageData(0, 0, size, size).data
     const count = (compact ? 48 : 92) * 5
@@ -56,8 +75,6 @@ export function createHood(canvas: HTMLCanvasElement) {
       }
       rows.push({ v, ranges })
     }
-    render()
-    canvas.dataset.ready = 'true'
   }
   function bend(u: number, v: number) {
     return 34 * sin(6 * u + v * 5) - 95 * (u - 0.5)
@@ -71,15 +88,7 @@ export function createHood(canvas: HTMLCanvasElement) {
       960,
     )
     const center = 0.72 - 0.24 * join - 0.053 * focus
-    ;(
-      [
-        [0, '#e8d5ff'],
-        [center * 0.45, '#b579ff'],
-        [center * 0.81, '#ae79fa'],
-        [center, '#faf6ff'],
-        [1, '#c7a9ff'],
-      ] as const
-    ).forEach(([p, c]) => tint.addColorStop(p, c))
+    paint(tint, [0, center * 0.45, center * 0.81, center, 1])
     return tint
   }
   function hood(tint: CanvasGradient) {
@@ -89,7 +98,7 @@ export function createHood(canvas: HTMLCanvasElement) {
     ctx.fillStyle = tint
     ctx.fillRect(0, 0, size, size)
     ctx.globalCompositeOperation = 'source-atop'
-    ctx.strokeStyle = compact ? '#180d3955' : '#160d36c9'
+    ctx.strokeStyle = compact ? threadInkCompact : threadInk
     const [join, focus, ripple] = state
     const count = rows.length / 5
     for (let j = -10; j < count + 10; j++) {
@@ -117,11 +126,7 @@ export function createHood(canvas: HTMLCanvasElement) {
       0.26 + 0.43 * blend,
       1,
     )
-    ring.addColorStop(0, '#e8d5ff')
-    ring.addColorStop(0.29, '#b579ff')
-    ring.addColorStop(0.57, '#ae79fa')
-    ring.addColorStop(0.72, '#faf6ff')
-    ring.addColorStop(1, '#c7a9ff')
+    paint(ring, [0, 0.29, 0.57, 0.72, 1])
     ctx.save()
     ctx.translate(480, 480)
     const theta = PI * Math.max(0.00001, t),
@@ -203,7 +208,7 @@ export function createHood(canvas: HTMLCanvasElement) {
     if (opening) {
       ctx.translate(-0.09 * (1 - opening), 0.05 * (1 - opening))
       ctx.scale(opening, opening)
-      ctx.fillStyle = '#0f1022'
+      ctx.fillStyle = keyholeInk
       ctx.beginPath()
       ctx.arc(0, -0.064, 0.174, 0, 2 * PI)
       ctx.fill()
