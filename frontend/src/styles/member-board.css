@@ -1,9 +1,6 @@
 /* 회원 게시판만 쓰는 값. 여러 화면이 쓰는 값과 표지 색은 tokens.css에 있다. */
 :root {
-  --board-726c91: #726c91;
-  --board-ada9c8: #ada9c8;
   --board-211238: #211238;
-  --board-e2cdff: #e2cdff;
   --board-eee9ff: #eee9ff;
   --board-272349: #272349;
   --board-d3d1e3: #d3d1e3;
@@ -26,9 +23,6 @@
   --board-0003: #0003;
   --board-ffffff35: #ffffff35;
   --board-0007: #0007;
-  --board-1a1b34: #1a1b34;
-  --board-060618db: #060618db;
-  --board-121326: #121326;
   --board-696582: #696582;
   --board-d7d5e9: #d7d5e9;
   --board-efe6ff: #efe6ff;
