@@ -72,7 +72,16 @@
 | `auth-disabled` | `#302c49` | 누를 수 없는 버튼 배경, 안내 띠 |
 | `auth-muted` | `#bfbbd5` | 누를 수 없는 버튼 글자, 탈퇴 링크 |
 
-한 화면에서만 쓰는 값(`profile-*`, `admin-*`)은 그 화면의 `*.module.css` 맨 위 규칙에 두고 여기 적지 않는다.
+로그인과 가입 화면의 후디 그림은 캔버스라 CSS 변수 대신 `features/auth/hood.ts` 맨 위 상수로 색을 둔다.
+
+| 이름 | 값 | 쓰는 곳 |
+|---|---|---|
+| `inks` | `#e8d5ff`, `#b579ff`, `#ae79fa`, `#faf6ff`, `#c7a9ff` | 후디와 열쇠구멍 선의 그라디언트 (순서대로) |
+| `threadInk` | `#160d36c9` | 후디 위 가로 결 |
+| `threadInkCompact` | `#180d3955` | 그림 폭이 235px보다 좁을 때의 가로 결 |
+| `keyholeInk` | `#0f1022` (`bg`와 같음) | 열쇠구멍 안쪽 |
+
+한 화면에서만 쓰는 값(`profile-*`, `admin-*`, 인증 폼의 `auth-tap`, `auth-input`, `auth-action`)은 그 화면의 `*.module.css` 맨 위 규칙에 두고 여기 적지 않는다.
 
 <br>
 

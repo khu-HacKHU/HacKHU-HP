@@ -1,9 +1,13 @@
+/* 색, 간격, 글자 크기는 tokens.css의 변수로 가져온다. 인증 화면만 쓰는 높이는 .page에 둔다. */
 .page {
-  width: min(84%, 1130px);
+  --auth-tap: 44px;
+  --auth-input: 50px;
+  --auth-action: 58px;
+  width: var(--home-width);
   margin-inline: auto;
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-  gap: 11%;
+  gap: var(--home-gap);
   align-items: center;
   min-height: calc(100svh - var(--nav));
   padding-block: var(--space-12) calc(var(--space-16) + var(--space-4));
@@ -34,10 +38,10 @@
   justify-content: space-between;
 }
 .title {
-  font-size: clamp(2.375rem, 3.5vw, 3.25rem);
+  font-size: var(--text-2xl);
   line-height: 1.25;
   letter-spacing: -0.058em;
-  font-weight: 740;
+  font-weight: 700;
   margin: 0;
 }
 .headline {
@@ -49,12 +53,12 @@
   color: var(--home-accent);
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
+  min-height: var(--auth-tap);
   gap: var(--space-3);
-  font-weight: 620;
+  font-weight: 600;
 }
 .headline span {
-  transition: transform 0.32s var(--ease-out);
+  transition: transform var(--hover-duration) var(--ease-out);
 }
 .headline a:hover span {
   transform: translate(3px, -3px);
@@ -73,8 +77,8 @@
 }
 .field label {
   font-size: 1rem;
-  font-weight: 660;
-  transition: color 0.2s;
+  font-weight: 600;
+  transition: color var(--hover-duration);
 }
 .field:focus-within label {
   color: var(--home-accent);
@@ -93,7 +97,7 @@
   background: var(--home-accent);
   transform: scaleX(0);
   transform-origin: left;
-  transition: transform 0.44s var(--ease-out);
+  transition: transform var(--hover-duration) var(--ease-out);
 }
 .line:focus-within::after {
   transform: scaleX(1);
@@ -107,7 +111,7 @@
   letter-spacing: -0.015em;
   min-width: 0;
   width: 100%;
-  height: 50px;
+  height: var(--auth-input);
   background: none;
   padding: 0;
   border: none;
@@ -132,8 +136,8 @@
   padding: 0;
 }
 .line button {
-  min-width: 44px;
-  height: 44px;
+  min-width: var(--auth-tap);
+  height: var(--auth-tap);
   display: grid;
   place-items: center;
   font-size: 1.5rem;
@@ -155,7 +159,7 @@
 }
 .slash {
   stroke-dasharray: 24;
-  transition: stroke-dashoffset 0.26s var(--ease-out);
+  transition: stroke-dashoffset var(--hover-duration) var(--ease-out);
 }
 .line button[aria-pressed='true'] .slash {
   stroke-dashoffset: 24;
@@ -178,16 +182,16 @@
   margin-top: var(--space-8);
   padding-inline: var(--space-6);
   width: 100%;
-  height: 58px;
+  height: var(--auth-action);
   font-size: 1.125rem;
   font-weight: 700;
   letter-spacing: -0.03em;
   background: var(--home-accent);
   color: var(--on-lilac);
   transition:
-    background 0.3s,
-    color 0.3s,
-    transform 0.18s;
+    background var(--hover-duration),
+    color var(--hover-duration),
+    transform var(--hover-duration);
 }
 .primary:disabled {
   background: var(--auth-disabled);
@@ -196,7 +200,7 @@
 }
 .primary svg {
   width: 30px;
-  transition: transform 0.36s var(--ease-out);
+  transition: transform var(--hover-duration) var(--ease-out);
 }
 .primary:enabled:hover {
   background: var(--lilac);
@@ -225,12 +229,12 @@
 }
 .stepNow {
   color: var(--home-accent);
-  font-weight: 650;
+  font-weight: 600;
 }
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: translateY(7px);
+    transform: translateY(var(--space-3));
   }
 }
 @keyframes wait {
@@ -243,7 +247,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .card[data-enter] {
-    animation: arrive 0.38s var(--ease-out);
+    animation: arrive var(--reveal-duration) var(--ease-out);
   }
   .primary[aria-busy='true']::after {
     position: absolute;
@@ -262,16 +266,14 @@
   }
 }
 @media (max-width: 940px) {
-  .page {
-    width: var(--home-width);
-    gap: var(--home-gap);
-  }
   .lead {
     font-size: var(--text-sm);
   }
 }
 @media (max-width: 760px) {
   .page {
+    --auth-input: 46px;
+    --auth-action: 54px;
     grid-template-columns: minmax(0, 1fr);
     padding-block: var(--space-6) var(--space-12);
     align-content: start;
@@ -280,18 +282,13 @@
   .hood {
     width: clamp(130px, 20svh, 189px);
   }
-  .title {
-    font-size: clamp(2rem, 8vw, 2.375rem);
-  }
   .field {
     padding-top: var(--space-4);
   }
   .primary {
     margin-top: var(--space-6);
-    height: 54px;
   }
   .input {
-    height: 46px;
     font-size: 1rem;
   }
   .headline a {
@@ -312,6 +309,6 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .feedback {
-    transition: grid-template-rows 0.2s var(--ease-out);
+    transition: grid-template-rows var(--hover-duration) var(--ease-out);
   }
 }
