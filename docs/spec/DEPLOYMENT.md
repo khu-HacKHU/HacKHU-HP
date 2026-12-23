@@ -32,10 +32,10 @@ CloudFront는 경로별로 허용할 요청 방식을 따로 정하고 **기본�
 주소를 합치는 이유는 세 가지다.
 
 1. **HTTPS가 필요하다.** refresh 토큰 쿠키가 `Secure`로 고정되어 있어 HTTP에서는 브라우저가 쿠키를 버린다. 그러면 로그인이 동작하지 않는다. ([auth/backend/5-1-QUALITY-SECURITY.md](auth/backend/5-1-QUALITY-SECURITY.md) 5-1-5)
-2. **도메인을 아직 사지 않았다.** EC2 기본 주소에는 인증서가 없고 ACM 인증서는 보유한 도메인에만 발급된다. CloudFront 기본 도메인은 유효한 인증서가 함께 온다.
+2. **도메인 연결 전에도 HTTPS를 쓴다.** EC2 기본 주소에는 인증서가 없다. CloudFront 기본 도메인은 유효한 인증서가 함께 온다.
 3. **refresh 쿠키가 `SameSite=Strict`다.** `cloudfront.net`은 Public Suffix List에 있어 CloudFront 배포를 둘 만들면 서로 다른 사이트가 된다. 그러면 쿠키가 실리지 않는다. 배포 하나에 담으면 프론트엔드와 API가 같은 출처가 되어 CORS도 필요하지 않다.
 
-프론트엔드와 API는 어느 환경에서도 **같은 등록 도메인에 둔다.** 도메인을 산 뒤에도 이 제약은 그대로다. `SameSite=Strict`를 바꾸려면 인증권한팀의 결정 기록을 먼저 고친다. ([auth/backend/DECISIONS.md](auth/backend/DECISIONS.md))
+프론트엔드와 API는 어느 환경에서도 **같은 등록 도메인에 둔다.** 도메인을 연결한 뒤에도 이 제약은 그대로다. `SameSite=Strict`를 바꾸려면 인증권한팀의 결정 기록을 먼저 고친다. ([auth/backend/DECISIONS.md](auth/backend/DECISIONS.md))
 
 <br>
 
@@ -62,16 +62,21 @@ CloudFront는 경로별로 허용할 요청 방식을 따로 정하고 **기본�
 
 #### 1-3. 도메인 구조
 
-**주소는 하나다.** 환경을 하나만 두기로 했으므로(#129) 주소도 하나이고, 1-1의 경로 분기를 그대로 쓴다. 도메인을 사기 전에는 CloudFront 기본 주소를 쓰고, 산 뒤에 **같은 배포에** 도메인 apex를 붙인다. ([DECISIONS.md](DECISIONS.md) D14)
+**주소는 하나다.** 환경을 하나만 두기로 했으므로(#129) 주소도 하나이고, 1-1의 경로 분기를 그대로 쓴다. 도메인을 연결하기 전에는 CloudFront 기본 주소를 쓰고, 연결할 때 **같은 배포에** 도메인 apex를 붙인다. ([DECISIONS.md](DECISIONS.md) D14)
 
 | 시점 | 주소 | 비고 |
 |---|---|---|
-| 도메인 구매 전 | `dXXXXXXXX.cloudfront.net` | CloudFront 기본 주소. 추가 비용 없음 |
-| 도메인 구매 뒤 | `hackhu.example` | `www.hackhu.example`은 301로 apex로 보냄 |
+| 도메인 연결 전 | `dXXXXXXXX.cloudfront.net` | CloudFront 기본 주소. 추가 비용 없음 |
+| 도메인 연결 뒤 | `khuhackhu.kr` | `www.khuhackhu.kr`은 301로 apex로 보냄 |
 
 **배포를 새로 만들지 않는다.** 도메인을 붙이려고 배포를 하나 더 만들면 환경이 두 벌이 된다.
 
-`hackhu.example`은 예시다. 이름과 TLD, 구매 시점과 주체는 PM이 정한다. (9절) 이름이 바뀌어도 이 절의 구조는 바뀌지 않는다.
+`khuhackhu.kr`은 2026년 12월 21일 호스팅케이알에 등록됐다. Route 53 공개 호스팅 영역을 만드는 것만으로는 기존 DNS가 바뀌지 않는다. (#231)
+
+1. PM은 운영 Terraform 적용 후 초기화된 `infra/envs/prod`에서 `terraform output name_servers`로 네임서버 4개를 확인한다.
+2. 운영진과 도메인 소유권, 기존 DNS 레코드와 DNSSEC 설정을 확인한다. 유지할 레코드는 위임 전에 Terraform으로 옮겨 새 네임서버에서 검증한다. DS 레코드가 있으면 기존 서명 위임을 해제하고 TTL이 만료될 때까지 전환을 보류한다.
+3. 운영진은 기존 네임서버를 기록한 뒤 호스팅케이알의 도메인 관리 → khuhackhu.kr → DNS 설정에서 네임서버를 위 4개로 교체한다. 전파 중에는 기존 DNS도 유지한다.
+4. PM은 `dig +short NS khuhackhu.kr` 결과가 위 4개와 일치하고 기존 서비스가 동작하는지 확인한다. 장애가 생기면 운영진이 기존 네임서버로 복구한다. 인증서 검증과 CloudFront 연결, TLS 설정은 #170에서 진행한다.
 
 - **ACM 인증서는 `us-east-1`에 하나 만든다.** CloudFront가 붙일 수 있는 인증서는 그 리전에만 있다. 리전을 틀리면 인증서가 보이지 않는다. SAN에 apex와 `www`를 함께 넣는다.
 - **apex에는 CNAME을 걸 수 없다.** Route 53 호스티드 존을 하나 두고 A 레코드를 CloudFront로 ALIAS한다. 호스티드 존은 1개당 월 $0.50이다.
@@ -86,14 +91,14 @@ CloudFront는 경로별로 허용할 요청 방식을 따로 정하고 **기본�
 
 #### 1-4. 서브도메인으로 나누지 않는 이유
 
-`www.hackhu.example`과 `api.hackhu.example`로 나누는 구조를 버렸다. 같은 등록 도메인이라 쿠키는 실리지만 다른 두 가지가 걸린다.
+`www.khuhackhu.kr`과 `api.khuhackhu.kr`로 나누는 구조를 버렸다. 같은 등록 도메인이라 쿠키는 실리지만 다른 두 가지가 걸린다.
 
 1. **API 호스트에 붙일 인증서를 둘 데가 없다.** ACM 인증서를 그대로 받아 쓰는 것은 CloudFront다. `api` 호스트를 따로 두면 그 앞단에서 TLS를 끝내야 하는데, 앞단을 하나 더 만들거나 서버가 인증서를 직접 발급하고 갱신해야 한다. 어느 쪽이든 월 비용이 붙거나, 갱신이 실패하면 API 전체가 멈추는 자리가 생긴다.
 2. **클라이언트 IP를 읽는 방법이 호스트마다 달라진다.** 요청이 거치는 프록시 단수가 호스트마다 다르면 `TRUSTED_PROXY_HOPS`를 하나로 정할 수 없다. 4-2에 적은 대로 이 값이 틀리면 조용히 망가진다. 모든 요청이 CloudFront 하나를 거치면 값이 하나로 정해진다.
 
 API도 CloudFront를 거치게 하면 두 문제가 사라지지만 배포가 둘이 되어 비용과 Terraform만 늘고, 1-1에서 얻은 것을 그대로 잃는다.
 
-나중에 환경을 더 만들게 되면 그 환경을 **같은 등록 도메인 아래 서브도메인에 두지 않는다.** `staging.hackhu.example`은 운영과 같은 사이트가 되어, 그 환경이 XSS를 맞으면 운영 쿠키가 실린 요청을 보낼 수 있다. `SameSite=Strict`가 같은 사이트의 요청은 막지 않기 때문이다. `Origin` 허용 목록이 막아 주지만 방어가 한 겹 줄어든다. CloudFront 기본 주소를 따로 쓰면 `cloudfront.net`이 Public Suffix List에 있어 다른 사이트로 남는다.
+나중에 환경을 더 만들게 되면 그 환경을 **같은 등록 도메인 아래 서브도메인에 두지 않는다.** `staging.khuhackhu.kr`은 운영과 같은 사이트가 되어, 그 환경이 XSS를 맞으면 운영 쿠키가 실린 요청을 보낼 수 있다. `SameSite=Strict`가 같은 사이트의 요청은 막지 않기 때문이다. `Origin` 허용 목록이 막아 주지만 방어가 한 겹 줄어든다. CloudFront 기본 주소를 따로 쓰면 `cloudfront.net`이 Public Suffix List에 있어 다른 사이트로 남는다.
 
 <br>
 
@@ -282,7 +287,7 @@ PM이 추정한 후보 셋 가운데 상한에 들어오는 것은 마지막 하
 | `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_PASSWORD` | **시크릿** | Secrets Manager. 처음 관리자의 이메일, 이름, 초기 비밀번호. 빈 DB에 처음 배포할 때만 넘기고, 관리자를 만든 뒤 지움 (아래, #23) |
 | `GALLERY_CDN_BASE_URL`, `GALLERY_CDN_KEY_PAIR_ID` | 설정 | Terraform 출력 |
 | `S3_BUCKET`, `AWS_REGION` | 설정 | Terraform 출력 |
-| `FRONTEND_ORIGIN` | 설정 | 주소 하나. 도메인을 사기 전에는 CloudFront 기본 주소, 산 뒤에는 apex (1-3). `*`를 쓰지 않음 |
+| `FRONTEND_ORIGIN` | 설정 | 주소 하나. 도메인 연결 전에는 CloudFront 기본 주소, 연결 뒤에는 apex (1-3). `*`를 쓰지 않음 |
 | `TRUSTED_PROXY_CIDRS` | 설정 | **`0.0.0.0/0`.** VPC origin이라 8080에 닿는 것이 우리 CloudFront뿐이다. 아래 4-2 |
 | `TRUSTED_PROXY_HOPS` | 설정 | **`1`.** 아래 4-2 |
 
@@ -502,7 +507,6 @@ Flyway에 되돌리기가 없고, 머지된 마이그레이션 파일은 고치�
 | 항목 | 상태 | 막고 있는 것 |
 |---|---|---|
 | CloudFront VPC origin을 **퍼블릭 서브넷의 인스턴스에 쓸 수 있는지** | **미확인.** 문서가 금지하지 않지만 명시하지도 않음. #167에서 그 구성으로 작성했고 **첫 `terraform apply`에서 확인한다.** 아래 9-1 | **첫 배포 (#42).** 안 되면 서브넷을 프라이빗으로 바꾸고 NAT 비용을 다시 본다 |
-| 도메인 이름과 TLD, 구매 시점과 주체 | 미정. PM이 정함. 구조는 1-3에서 정함 | #76. 그 전에는 CloudFront 기본 주소로 올릴 수 있어 배포를 막지 않음 |
 | AWS 계정 상태, 프리티어 적용 여부, 기존 리소스 | **미확인.** #15에서 확인함 | 비용 확정과 #16 |
 | 팀원 계정에 줄 권한의 범위 | 미정. PM이 정함. 읽기부터 주는 것은 5-2에서 정함 | 없음. 계정 발급 (#15) |
 | 유지보수 단계에서 개발 환경을 다시 둘지 | 미정. 프로젝트가 끝날 때 PM과 PL이 정함 | 없음. 인수인계 (#77) |
@@ -530,7 +534,7 @@ Flyway에 되돌리기가 없고, 머지된 마이그레이션 파일은 고치�
 
 | 둘째 안 | 내용 |
 |---|---|
-| 도메인을 사서 인스턴스에 인증서를 붙임 | `api` 호스트를 따로 두지 않고도 origin 도메인에 공인 인증서를 받아 CloudFront가 HTTPS로 붙는다. 다만 서버가 갱신을 자동으로 해야 하고, **갱신이 실패하면 API 전체가 멈춘다.** 도메인 구매 시점에도 묶인다 (1-4) |
+| 인스턴스에 인증서를 붙임 | `api` 호스트를 따로 두지 않고도 origin 도메인에 공인 인증서를 받아 CloudFront가 HTTPS로 붙는다. 다만 서버가 갱신을 자동으로 해야 하고, **갱신이 실패하면 API 전체가 멈춘다.** (1-4) |
 
 <br>
 
