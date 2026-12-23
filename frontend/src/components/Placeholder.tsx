@@ -1,12 +1,3 @@
-/*
- * 아직 만들지 않은 화면을 받는 자리 (#57).
- *
- * 헤더 메뉴는 디자인 시스템 7절이 정한 다섯 개를 모두 보여 준다. 그런데 게시판과 내 정보
- * 화면은 아직 없다. 메뉴에서 눌렀을 때 "없는 주소입니다"가 나오면 안 만든 것인지 주소를
- * 잘못 쓴 것인지 알 수 없으므로, 각 자리가 무엇인지 말해 주는 화면으로 받는다.
- *
- * 두 기능 이상(게시판, 인증권한)이 쓰므로 components/에 둔다 (frontend/AGENTS.md "폴더 구조").
- */
 import { Link } from 'react-router'
 import { useAuth } from '../lib/useAuth'
 import s from './Placeholder.module.css'
@@ -19,15 +10,33 @@ type NotReadyProps = {
 }
 
 /** 만들 예정인 화면 자리. */
-export function NotReady({ title, body }: NotReadyProps) {
+export function NotReady(props: NotReadyProps) {
+  return <PageMessage {...props} note="이 화면은 아직 준비 중입니다." />
+}
+
+export function PageMessage({
+  title,
+  body,
+  note,
+  to = '/',
+  action = '첫 화면으로',
+  alert = false,
+}: NotReadyProps & {
+  note?: string
+  to?: string
+  action?: string
+  alert?: boolean
+}) {
   return (
     <section className={s.page}>
       <div className={s.card}>
         <h1 className={s.title}>{title}</h1>
-        <p className={s.body}>{body}</p>
-        <p className={s.note}>이 화면은 아직 준비 중입니다.</p>
-        <Link className={s.button} to="/">
-          첫 화면으로
+        <p className={s.body} role={alert ? 'alert' : undefined}>
+          {body}
+        </p>
+        {note && <p className={s.note}>{note}</p>}
+        <Link className={s.button} to={to}>
+          {action}
         </Link>
       </div>
     </section>
@@ -40,7 +49,11 @@ export function NotReady({ title, body }: NotReadyProps) {
  * 자유게시판과 자료게시판은 방문자에게도 메뉴에 보이고, 누르면 회원 전용 안내가 나온다
  * (디자인 시스템 7절). 권한 검사는 서버가 한다. 이 화면은 안내일 뿐이다.
  */
-export function MemberOnly({ title, body }: NotReadyProps) {
+export function MemberOnly({
+  title,
+  body,
+  children,
+}: NotReadyProps & { children?: React.ReactNode }) {
   const { session, restoring } = useAuth()
 
   if (restoring) {
@@ -73,23 +86,9 @@ export function MemberOnly({ title, body }: NotReadyProps) {
   }
 
   if (session.user.role === 'PENDING') {
-    return (
-      <section className={s.page}>
-        <div className={s.card}>
-          <h1 className={s.title}>{title}</h1>
-          <p className={s.body}>{body}</p>
-          <p className={s.warn}>
-            운영진이 가입을 승인하면 볼 수 있습니다.
-            <br />
-            승인 전에는 열리지 않습니다.
-          </p>
-          <Link className={s.button} to="/">
-            첫 화면으로
-          </Link>
-        </div>
-      </section>
-    )
+    // 승인 조건은 헤더 아래 PendingNotice에서 이미 안내한다.
+    return <PageMessage title={title} body={body} />
   }
 
-  return <NotReady title={title} body={body} />
+  return children ?? <NotReady title={title} body={body} />
 }

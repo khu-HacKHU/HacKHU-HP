@@ -202,7 +202,7 @@ access 토큰의 무효화는 발급 시각이 아니라 로그인 세션의 폐
 관리자를 만든 뒤에는 아래 순서로 값을 치운다.
 
 1. 관리자가 로그인해 비밀번호를 바꾼다. 그 전까지 초기 비밀번호는 만료되지 않는다(`temp_password_expires_at`이 NULL). 그래서 배포한 직후에 바꾼다.
-2. Secrets Manager에서 `INITIAL_ADMIN_*`를 지운다. 배포는 이 시크릿이 없으면 오류로 보지 않고 건너뛰므로 배포 설정을 따로 고치지 않는다. 서버는 활성 관리자가 있으면 값이 없어도 시작한다. ([DEPLOYMENT.md](../../DEPLOYMENT.md) 4절)
+2. Secrets Manager에서 `INITIAL_ADMIN_*`의 값을 비운다. 시크릿 항목은 Terraform이 관리하므로 지우지 않는다. 배포는 값이 공백이면 오류로 보지 않고 건너뛰므로 배포 설정을 따로 고치지 않는다. 서버는 활성 관리자가 있으면 값이 없어도 시작한다. ([DEPLOYMENT.md](../../DEPLOYMENT.md) 4절)
 
 <br>
 

@@ -17,7 +17,9 @@ test('제목, 활동 날짜, 대표 사진이 보인다', () => {
   render(<AlbumCard album={album} onSelect={() => {}} />)
 
   expect(screen.getByText('10월 정기 세미나')).toBeDefined()
-  expect(screen.getByText('2026-10-18')).toBeDefined()
+  expect(screen.getByText('2026.10.18').getAttribute('datetime')).toBe(
+    '2026-10-18',
+  )
   expect(screen.getByText('사진 12장')).toBeDefined()
   expect(
     screen.getByRole('img', { name: '10월 정기 세미나 대표 사진' }),
@@ -31,4 +33,17 @@ test('카드를 누르면 앨범 id가 전달된다', () => {
   fireEvent.click(screen.getByRole('button'))
 
   expect(onSelect).toHaveBeenCalledWith(12)
+})
+
+test('대표 사진이 없는 앨범도 깨진 이미지 없이 열 수 있다', () => {
+  const onSelect = vi.fn()
+  render(
+    <AlbumCard
+      album={{ ...album, coverPhotoUrl: null, photoCount: 0 }}
+      onSelect={onSelect}
+    />,
+  )
+  expect(screen.queryByRole('img')).toBeNull()
+  fireEvent.click(screen.getByText('대표 사진 없음'))
+  expect(onSelect).toHaveBeenCalledWith(album.id)
 })
