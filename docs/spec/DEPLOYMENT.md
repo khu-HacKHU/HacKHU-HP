@@ -284,7 +284,7 @@ PM이 추정한 후보 셋 가운데 상한에 들어오는 것은 마지막 하
 | `POSTGRES_PASSWORD` | **시크릿** | Secrets Manager. **DB 컨테이너에만 넣는다.** 컨테이너가 처음 뜰 때 만드는 관리자 계정 (3-1) |
 | `JWT_SECRET` | **시크릿** | Secrets Manager. Base64로 인코딩한 32바이트 이상 |
 | `GALLERY_CDN_PRIVATE_KEY` | **시크릿** | Secrets Manager. 서명용 RSA 개인 키 PEM |
-| `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_PASSWORD` | **시크릿** | Secrets Manager. 처음 관리자의 이메일, 이름, 초기 비밀번호. 빈 DB에 처음 배포할 때만 넘기고, 관리자를 만든 뒤 지움 (아래, #23) |
+| `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_PASSWORD` | **시크릿** | Secrets Manager. 처음 관리자의 이메일, 이름, 초기 비밀번호. 빈 DB에 처음 배포할 때만 넘기고, 관리자를 만든 뒤 값을 비움 (아래, #23) |
 | `GALLERY_CDN_BASE_URL`, `GALLERY_CDN_KEY_PAIR_ID` | 설정 | Terraform 출력 |
 | `S3_BUCKET`, `AWS_REGION` | 설정 | Terraform 출력 |
 | `FRONTEND_ORIGIN` | 설정 | 주소 하나. 도메인 연결 전에는 CloudFront 기본 주소, 연결 뒤에는 apex (1-3). `*`를 쓰지 않음 |
@@ -299,7 +299,8 @@ PM이 추정한 후보 셋 가운데 상한에 들어오는 것은 마지막 하
 - `JWT_SECRET`과 `GALLERY_CDN_PRIVATE_KEY`가 없거나 형식이 틀리면 서버가 시작하지 않는다. 배포 실패로 드러나는 것이 맞다.
 - 활성 관리자가 0명인 DB에 `INITIAL_ADMIN_*` 없이 배포하면 서버가 시작하지 않는다. 값이 일부만 있거나 가입 규칙에 맞지 않을 때, 그 이메일로 이미 가입한 계정이 있을 때도 시작하지 않는다. 관리자 없이 뜨면 아무도 가입을 승인할 수 없기 때문이다. ([auth/backend/5-1-QUALITY-SECURITY.md](auth/backend/5-1-QUALITY-SECURITY.md) 5-1-6)
 - 이메일과 이름은 비밀값은 아니지만 개인정보라 Terraform 변수와 레포에 적지 않고 비밀번호와 함께 Secrets Manager에 둔다.
-- **배포는 `INITIAL_ADMIN_*` 시크릿이 없으면 오류로 보지 않고 건너뛴다.** 넘길 값이 없으면 그 환경 변수를 넣지 않는다. 그래서 처음 관리자를 만든 뒤에는 관리자가 로그인해 비밀번호를 바꾸고 Secrets Manager에서 시크릿만 지우면 된다. 활성 관리자가 있으면 서버는 값 없이 시작한다. 다른 시크릿은 없으면 배포를 멈춘다.
+- **배포는 `INITIAL_ADMIN_*` 시크릿이 없거나 값이 공백이면 오류로 보지 않고 건너뛴다.** 넘길 값이 없으면 그 환경 변수를 넣지 않는다. 활성 관리자가 있으면 서버는 값 없이 시작한다. 다른 시크릿은 없으면 배포를 멈춘다.
+- **처음 관리자가 비밀번호를 바꾼 뒤에는 `INITIAL_ADMIN_*` 시크릿의 값만 비운다. 시크릿 항목은 지우지 않는다.** 항목은 Terraform이 관리한다(`infra/envs/prod/secrets.tf`). 직접 지우면 다음 `terraform apply`가 다시 만들려다 삭제 대기 중인 같은 이름과 겹쳐 실패할 수 있다. 세 시크릿에 각각 `aws secretsmanager put-secret-value --secret-id <이름> --secret-string ' '`를 두 번 실행한다. 한 번만 하면 이전 값이 직전 버전(`AWSPREVIOUS`)에 남는다.
 
 **남는 위험: 인스턴스에 들어갈 수 있는 사람은 `docker inspect`로 시크릿을 볼 수 있다.** ECS 태스크 정의의 `secrets`를 쓰던 구성에서는 값이 태스크 정의에 남지 않았는데, 컨테이너 환경 변수는 프로세스 환경에 남는다. 들어갈 수 있는 사람은 SSM 권한을 받은 운영진뿐이고 접속 기록이 CloudTrail에 남는다. (3-5)
 
