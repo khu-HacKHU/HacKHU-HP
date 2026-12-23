@@ -142,6 +142,8 @@ export type RequestOptions = {
   method?: string
   /** JSON으로 직렬화해 보낸다. Content-Type은 request가 붙인다. */
   body?: unknown
+  /** 화면을 떠나면 보내던 요청을 끊는다. */
+  signal?: AbortSignal
 }
 
 /**
@@ -239,6 +241,7 @@ function send(path: string, options: RequestOptions): Promise<Response> {
     credentials: 'include',
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    signal: options.signal,
   })
 }
 

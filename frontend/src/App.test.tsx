@@ -119,3 +119,38 @@ test('/notice 주소로 들어오면 공지 목록 화면이 보인다', async (
   // 로그인하지 않은 방문자에게도 목록이 보인다 (board USER-STORIES 2절).
   expect(await screen.findByText('아직 공지가 없습니다.')).toBeDefined()
 })
+
+test('/me 직접 방문 시 세션을 복원하고 계정 정보를 조회한다', async () => {
+  const user = {
+    id: 15,
+    name: '테스트',
+    role: 'MEMBER',
+    email: 'member@example.com',
+    mustChangePassword: false,
+  }
+  const fetcher = vi.fn(async (url: string) => {
+    if (String(url) === '/api/v1/auth/refresh')
+      return Response.json({ user, accessToken: crypto.randomUUID() })
+    if (String(url) === '/api/v1/users/me')
+      return Response.json({ ...user, createdAt: '2026-03-08T21:13:00Z' })
+    return new Response(null, { status: 404 })
+  })
+  vi.stubGlobal('fetch', fetcher)
+  window.history.pushState({}, '', '/me')
+  render(<App />)
+  expect(await screen.findByText(user.email)).toBeDefined()
+  expect(screen.getByAltText('White Hacker')).toBeDefined()
+  expect(screen.getByRole('button', { name: '회원 탈퇴' })).toBeDefined()
+})
+
+test('/me 비로그인 방문 시 준비 화면 대신 로그인 링크를 제공한다', async () => {
+  stubFetch()
+  window.history.pushState({}, '', '/me')
+  render(<App />)
+  const main = within(screen.getByRole('main'))
+  expect(
+    (await main.findByRole('link', { name: '로그인하기' })).getAttribute(
+      'href',
+    ),
+  ).toBe('/login')
+})

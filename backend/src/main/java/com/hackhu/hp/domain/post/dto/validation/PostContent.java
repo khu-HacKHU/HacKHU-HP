@@ -12,7 +12,12 @@ import java.lang.annotation.Target;
  *
  * <p>코드 포인트로 10,000자 이하이고 줄바꿈과 탭을 뺀 제어 문자가 없어야 한다. 비었는지는 검사하지 않으므로 {@code @NotBlank}와 함께 붙인다.
  */
-@Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
+@Target({
+    ElementType.FIELD,
+    ElementType.PARAMETER,
+    ElementType.RECORD_COMPONENT,
+    ElementType.TYPE_USE
+})
 @Retention(RetentionPolicy.RUNTIME)
 @Constraint(validatedBy = PostContentValidator.class)
 public @interface PostContent {
