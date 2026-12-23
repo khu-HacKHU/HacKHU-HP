@@ -63,3 +63,8 @@ output "log_groups" {
 output "secret_names" {
   value = local.secrets
 }
+
+output "name_servers" {
+  description = "호스팅케이알에서 khuhackhu.kr에 지정할 Route 53 네임서버"
+  value       = aws_route53_zone.main.name_servers
+}
