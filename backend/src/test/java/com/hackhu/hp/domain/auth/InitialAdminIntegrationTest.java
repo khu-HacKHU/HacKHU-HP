@@ -99,8 +99,8 @@ class InitialAdminIntegrationTest extends AuthIntegrationTestSupport {
 
         assertThat(outcome).isEqualTo(Outcome.ADMIN_EXISTS);
         assertThat(userCount()).isEqualTo(1);
-        // 값이 남아 있으면 지우라고 알린다.
-        assertThat(output.getAll()).contains("시크릿에서 지우세요");
+        // 값이 남아 있으면 비우라고 알린다. 항목은 Terraform이 관리해 지우지 않는다.
+        assertThat(output.getAll()).contains("시크릿 항목은 두고 값만 비우세요");
     }
 
     @Test
