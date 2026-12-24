@@ -1,0 +1,43 @@
+/* 회원 게시판만 쓰는 값. 여러 화면이 쓰는 값과 표지 색은 tokens.css에 있다. */
+:root {
+  --board-211238: #211238;
+  --board-eee9ff: #eee9ff;
+  --board-272349: #272349;
+  --board-d3d1e3: #d3d1e3;
+  --board-1c1e39: #1c1e39;
+  --board-393060: #393060;
+  --board-fff: #fff;
+  --board-624693: #624693;
+  --board-be9bff: #be9bff;
+  --board-1b1034: #1b1034;
+  --board-281449: #281449;
+  --board-645889: #645889;
+  --board-716c8c: #716c8c;
+  --board-504969: #504969;
+  --board-302e4c: #302e4c;
+  --board-05050d: #05050d;
+  --board-ffffff28: #ffffff28;
+  --board-0002: #0002;
+  --board-0005: #0005;
+  --board-0001: #0001;
+  --board-0003: #0003;
+  --board-ffffff35: #ffffff35;
+  --board-0007: #0007;
+  --board-696582: #696582;
+  --board-d7d5e9: #d7d5e9;
+  --board-efe6ff: #efe6ff;
+  --board-22133b: #22133b;
+  --board-07051180: #07051180;
+  --board-60587d: #60587d;
+  --board-3a3855: #3a3855;
+  --board-25243e: #25243e;
+  --board-05061388: #05061388;
+  --board-060612a0: #060612a0;
+  --board-fff2: #fff2;
+  --board-0004: #0004;
+  --board-fff3: #fff3;
+  --board-0006: #0006;
+  --board-040413b8: #040413b8;
+  --board-000: #000;
+  --board-484264: #484264;
+}
