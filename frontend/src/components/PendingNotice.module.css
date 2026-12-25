@@ -1,10 +1,15 @@
 /* 일반 안내 상자: panel 배경, 왼쪽 3px lilac 선 (docs/spec/UI-DESIGN-SYSTEM.md 6-3). */
 .notice {
-  max-width: var(--page-max);
+  width: var(--home-width);
   margin: var(--space-4) auto 0;
   padding: var(--space-3) var(--space-4);
   background: var(--panel);
   border-left: 3px solid var(--lilac);
   color: var(--ink);
   font-size: var(--text-sm);
+}
+
+/* 승인 상태를 로그인 완료 문구에서 안내하는 동안 후디 위치를 유지한다. */
+.notice:has(+ main [data-login-success]) {
+  display: none;
 }

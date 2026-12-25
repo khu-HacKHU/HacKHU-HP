@@ -18,3 +18,15 @@ export function canManageSignups(user: AuthUser | null): boolean {
 export function canChangeRole(user: AuthUser | null): boolean {
   return user !== null && user.role === 'ADMIN'
 }
+
+export function canResetPassword(
+  actor: AuthUser,
+  target: Pick<AuthUser, 'id' | 'role'>,
+): boolean {
+  if (actor.id === target.id) return false
+  return (
+    actor.role === 'ADMIN' ||
+    (actor.role === 'STAFF' &&
+      (target.role === 'PENDING' || target.role === 'MEMBER'))
+  )
+}
