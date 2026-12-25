@@ -1,232 +1,314 @@
-/*
- * 로그인, 가입 폼의 모양 (docs/spec/UI-DESIGN-SYSTEM.md 6-2).
- * 값은 전부 src/styles/tokens.css의 변수로 가져온다 (frontend/AGENTS.md "스타일링").
- */
-
-/* 폼은 한 화면 가운데에 둔다. 헤더 높이만큼 뺀다. */
+/* 색, 간격, 글자 크기는 tokens.css의 변수로 가져온다. 인증 화면만 쓰는 높이는 .page에 둔다. */
 .page {
-  min-height: calc(100svh - var(--nav));
-  padding: var(--section-y) var(--page-gutter);
-  display: flex;
+  --auth-tap: 44px;
+  --auth-input: 50px;
+  --auth-action: 58px;
+  width: var(--home-width);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: var(--home-gap);
   align-items: center;
-  justify-content: center;
+  min-height: calc(100svh - var(--nav));
+  padding-block: var(--space-12) calc(var(--space-16) + var(--space-4));
 }
-
-/* 로그인, 가입, 비밀번호 변경은 panel 배경 카드에 넣고 최대 폭 26rem으로 가운데 둔다 (6-2). */
+.hood {
+  display: block;
+  width: 95%;
+  aspect-ratio: 1;
+  height: auto;
+  justify-self: center;
+  touch-action: pan-y;
+}
+.hood:not([data-ready]) {
+  background: linear-gradient(var(--home-accent), var(--violet), var(--ink));
+  mask: url('/hackhu-white.png') center/contain no-repeat;
+}
 .card {
   width: 100%;
-  max-width: 26rem;
-  padding: var(--space-6);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  /* 어두운 화면에서는 그림자가 보이지 않는다. 위쪽 1px 하이라이트로 두께를 낸다. */
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--ink) 6%, transparent);
+  max-width: 436px;
+  justify-self: center;
+  min-width: 0;
 }
-
-/* 열릴 때 한 번 올라온다 (8절). */
-@keyframes enter {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.card[data-enter] {
-  animation: enter var(--reveal-duration) var(--ease-out) both;
-}
-
-/* 섹션 이름표 (6-7절). 이름표만으로 화면을 설명하지 않는다. 아래에 한국어 제목을 둔다. */
-.sectionLabel {
+.headline,
+.line,
+.primary {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-2);
-  color: var(--cyan);
-  font-family: var(--display);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.3em;
+  justify-content: space-between;
 }
-
-.dot {
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: 50%;
-  background: var(--cyan);
-}
-
 .title {
-  margin: 0 0 var(--space-6);
-  font-size: var(--text-lg);
-  letter-spacing: var(--title-tracking);
+  font-size: var(--text-2xl);
+  line-height: 1.25;
+  letter-spacing: -0.058em;
+  font-weight: 700;
+  margin: 0;
 }
-
-/* 제목 아래 한 줄 설명. 제목만으로 모르는 것만 적는다. */
-.lead {
-  margin: calc(-1 * var(--space-4)) 0 var(--space-6);
-  color: var(--muted);
-  font-size: var(--text-sm);
+.headline {
+  margin-bottom: var(--space-2);
 }
-
-.form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+.headline a,
+.footer a {
+  text-decoration: none;
+  color: var(--home-accent);
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--auth-tap);
+  gap: var(--space-3);
+  font-weight: 600;
 }
-
+.headline span {
+  transition: transform var(--hover-duration) var(--ease-out);
+}
+.headline a:hover span {
+  transform: translate(3px, -3px);
+}
+.lead,
+.notice,
+.footer {
+  margin: var(--space-4) 0 0;
+  font-size: 1rem;
+  line-height: 1.65;
+  color: var(--auth-muted);
+  word-break: keep-all;
+}
 .field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  padding-top: var(--space-6);
 }
-
-/* 모든 입력창에 화면에 보이는 이름표를 둔다. placeholder를 이름표 대신 쓰지 않는다 (6-2). */
-.label {
-  font-size: var(--text-sm);
-  font-weight: 500;
+.field label {
+  font-size: 1rem;
+  font-weight: 600;
+  transition: color var(--hover-duration);
 }
-
+.field:focus-within label {
+  color: var(--home-accent);
+}
+.line {
+  position: relative;
+  margin-top: var(--space-1);
+  border-bottom: 1px solid var(--home-rule);
+}
+.line::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  inset-inline: 0;
+  height: 2px;
+  background: var(--home-accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--hover-duration) var(--ease-out);
+}
+.line:focus-within::after {
+  transform: scaleX(1);
+}
+.line:has([aria-invalid='true'])::after {
+  background: var(--coral);
+  transform: none;
+}
 .input {
-  padding: var(--space-3);
-  background: var(--bg);
-  color: var(--ink);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  font-family: var(--sans);
-  font-size: var(--text-base);
+  font: 500 1.125rem var(--sans);
+  letter-spacing: -0.015em;
+  min-width: 0;
+  width: 100%;
+  height: var(--auth-input);
+  background: none;
+  padding: 0;
+  border: none;
+  color: inherit;
+  caret-color: var(--home-accent);
 }
-
 .input:focus-visible {
-  border-color: var(--lilac);
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lilac) 18%, transparent);
 }
-
-.input[aria-invalid='true'] {
-  border-color: var(--coral);
-}
-
-/* 오류 문구는 coral 글자로 입력창 아래에 둔다 (6-2). 색만으로 알리지 않고 문구를 함께 쓴다 (2절). */
-.fieldError {
-  color: var(--coral);
-  font-size: var(--text-xs);
-}
-
-.hint {
+.input::placeholder {
+  font-size: 1rem;
   color: var(--muted);
-  font-size: var(--text-xs);
 }
-
-/* 주요 버튼: lilac 배경, on-lilac 글자. 한 화면에 하나만 둔다 (6-1). */
+.input[type='password']:not(:placeholder-shown) {
+  letter-spacing: 0.16em;
+}
+.line button,
 .primary {
-  padding: var(--space-3) var(--space-4);
-  background: var(--lilac);
-  color: var(--on-lilac);
-  border: 1px solid var(--lilac);
-  border-radius: var(--radius);
-  font-family: var(--sans);
-  font-size: var(--text-sm);
-  font-weight: 500;
   cursor: pointer;
-  transition: all var(--hover-duration) var(--ease-out);
+  font-family: inherit;
+  border: none;
+  padding: 0;
 }
-
-/* 올리면 한 칸 올라가고 누르면 눌린다. */
-.primary:hover:not(:disabled) {
-  background: var(--violet);
-  border-color: var(--violet);
-  transform: translateY(-1px);
+.line button {
+  min-width: var(--auth-tap);
+  height: var(--auth-tap);
+  display: grid;
+  place-items: center;
+  font-size: 1.5rem;
+  color: var(--auth-muted);
+  background: none;
 }
-
-.primary:active:not(:disabled) {
-  transform: translateY(1px);
+.line button:hover,
+.line button[aria-pressed='true'] {
+  color: var(--ink);
 }
-
-/* 비활성 버튼은 원래 모양에 투명도 40% (6-1). */
+.line svg,
+.primary svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.slash {
+  stroke-dasharray: 24;
+  transition: stroke-dashoffset var(--hover-duration) var(--ease-out);
+}
+.line button[aria-pressed='true'] .slash {
+  stroke-dashoffset: 24;
+}
+.line small {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--auth-muted);
+}
+.alert,
+.fieldError {
+  display: block;
+  margin: var(--space-3) 0 0;
+  color: var(--coral);
+  font-size: var(--text-sm);
+}
+.primary {
+  position: relative;
+  overflow: hidden;
+  margin-top: var(--space-8);
+  padding-inline: var(--space-6);
+  width: 100%;
+  height: var(--auth-action);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  background: var(--home-accent);
+  color: var(--on-lilac);
+  transition:
+    background var(--hover-duration),
+    color var(--hover-duration),
+    transform var(--hover-duration);
+}
 .primary:disabled {
-  opacity: 40%;
+  background: var(--auth-disabled);
+  color: var(--auth-muted);
   cursor: default;
 }
-
-/* 경고 안내 상자: panel 배경, 왼쪽 3px coral 선 (6-3). */
-.alert {
-  padding: var(--space-3) var(--space-4);
-  background: var(--panel);
-  border-left: 3px solid var(--coral);
-  color: var(--ink);
-  font-size: var(--text-sm);
+.primary svg {
+  width: 30px;
+  transition: transform var(--hover-duration) var(--ease-out);
 }
-
-/* 일반 안내 상자: panel 배경, 왼쪽 3px lilac 선 (6-3). */
-.notice {
-  padding: var(--space-3) var(--space-4);
-  background: var(--panel);
-  border-left: 3px solid var(--lilac);
-  color: var(--ink);
-  font-size: var(--text-sm);
+.primary:enabled:hover {
+  background: var(--lilac);
 }
-
-.footer {
-  margin: var(--space-6) 0 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
+.primary:enabled:hover svg {
+  transform: translateX(5px);
 }
-
-.footer a {
-  color: var(--lilac);
+.primary:enabled:active {
+  transform: scale(0.986);
 }
-
-.footer a:hover {
-  color: var(--violet);
-}
-
-/* 가입 뒤 절차. 지금 어디까지 왔는지 보여 준다 (auth USER-STORIES 1절, 3절). */
 .steps {
-  margin: 0 0 var(--space-6);
-  padding: 0;
   list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  margin: var(--space-8) 0;
+  padding: 0;
 }
-
 .step {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: baseline;
-  gap: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
   color: var(--muted);
-  font-size: var(--text-sm);
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--line);
 }
-
 .stepNumber {
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--text-xs);
+  font: var(--text-sm) var(--mono);
 }
-
-/* 지금 단계는 색만으로 알리지 않고 굵기도 함께 쓴다 (2절). */
 .stepNow {
-  color: var(--ink);
+  color: var(--home-accent);
   font-weight: 600;
 }
-
-.stepNow .stepNumber {
-  color: var(--cyan);
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-3));
+  }
+}
+@keyframes wait {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card[data-enter] {
+    animation: arrive var(--reveal-duration) var(--ease-out);
+  }
+  .primary[aria-busy='true']::after {
+    position: absolute;
+    content: '';
+    inset: auto auto 0 0;
+    height: 2px;
+    width: 35%;
+    background: var(--home-accent);
+    animation: wait 1s infinite ease-in-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::after {
+    transition: none;
+  }
+}
+@media (max-width: 940px) {
+  .lead {
+    font-size: var(--text-sm);
+  }
+}
+@media (max-width: 760px) {
+  .page {
+    --auth-input: 46px;
+    --auth-action: 54px;
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: var(--space-6) var(--space-12);
+    align-content: start;
+    gap: var(--space-6);
+  }
+  .hood {
+    width: clamp(130px, 20svh, 189px);
+  }
+  .field {
+    padding-top: var(--space-4);
+  }
+  .primary {
+    margin-top: var(--space-6);
+  }
+  .input {
+    font-size: 1rem;
+  }
+  .headline a {
+    font-size: var(--text-sm);
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .card[data-enter] {
-    animation: none;
-  }
-
-  .primary:hover:not(:disabled),
-  .primary:active:not(:disabled) {
-    transform: none;
+.feedback {
+  display: grid;
+  grid-template-rows: 0fr;
+}
+.feedback > div {
+  overflow: hidden;
+  min-height: 0;
+}
+.feedback:has(.alert) {
+  grid-template-rows: 1fr;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .feedback {
+    transition: grid-template-rows var(--hover-duration) var(--ease-out);
   }
 }

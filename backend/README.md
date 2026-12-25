@@ -44,7 +44,7 @@ CI도 `./gradlew build`를 그대로 돌린다. 로컬에서 통과하면 CI도 
 | `GALLERY_CDN_BASE_URL` | 갤러리 사진 CloudFront 배포 주소 (`https://...`) |
 | `GALLERY_CDN_KEY_PAIR_ID` | CloudFront 공개 키 ID |
 | `GALLERY_CDN_PRIVATE_KEY` | CloudFront 서명용 RSA 개인 키 (PKCS#8 PEM) |
-| `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_PASSWORD` | 처음 관리자의 이메일, 이름, 초기 비밀번호. 활성 관리자가 0명일 때만 이 값으로 관리자를 만든다. 관리자가 없는데 값이 없거나, 값이 일부만 있거나 가입 규칙에 맞지 않거나, 같은 이메일의 계정이 이미 있으면 서버가 시작하지 않는다. 관리자가 첫 로그인에서 비밀번호를 바꾼 뒤 지운다 ([5-1-6](../docs/spec/auth/backend/5-1-QUALITY-SECURITY.md)) |
+| `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_PASSWORD` | 처음 관리자의 이메일, 이름, 초기 비밀번호. 활성 관리자가 0명일 때만 이 값으로 관리자를 만든다. 관리자가 없는데 값이 없거나, 값이 일부만 있거나 가입 규칙에 맞지 않거나, 같은 이메일의 계정이 이미 있으면 서버가 시작하지 않는다. 관리자가 첫 로그인에서 비밀번호를 바꾼 뒤 값을 비운다 ([5-1-6](../docs/spec/auth/backend/5-1-QUALITY-SECURITY.md)) |
 | `S3_BUCKET` | 사진을 올리는 S3 버킷 이름 |
 | `AWS_REGION` | S3 리전 (기본값 `ap-northeast-2`) |
 

@@ -1,280 +1,1319 @@
-/*
- * 회원 관리 화면의 모양 (#46, #48, docs/spec/UI-DESIGN-SYSTEM.md 6-1, 6-3, 6-5, 6-7).
- * 값은 전부 src/styles/tokens.css의 변수로 가져온다 (frontend/AGENTS.md "스타일링").
- *
- * 가입 승인과 회원 관리가 같은 표를 쓴다. 한쪽만 고치지 않는다.
- */
-
+.page * {
+  box-sizing: border-box;
+}
 .page {
-  max-width: var(--page-max);
-  margin: 0 auto;
-  padding: var(--section-y) var(--page-gutter);
+  /* 이 화면에서만 쓰는 색. 공용 값은 styles/tokens.css에 있다. */
+  --admin-accent: #ceafff;
+  --admin-rule: #303149;
+  --admin-secondary: #bbb9d2;
+  --admin-foreground: #efebf8;
+  --admin-divider: #393a56;
+  --admin-muted: #aaa9c5;
+  --admin-warning: #ffadc0;
+  --admin-tab-rule: #4d4d6c;
+  --admin-tab-selected-muted: #9796b2;
+  --admin-tab-current: #f3effb;
+  --admin-underline: #78789a;
+  --admin-input: #f4edff;
+  --admin-placeholder: #bab6d2;
+  --admin-active-start: #2b2246;
+  --admin-active-mid: #1b1933;
+  --admin-active-end: #211b39;
+  --admin-hover: #19192f;
+  --admin-chevron: #9996b6;
+  --admin-card: #301f58;
+  --admin-card-rim: #ffffff35;
+  --admin-outline: #686688;
+  --admin-on-primary: #1a1230;
+  --admin-on-hover: #151028;
+  --admin-primary-hover: #e6d2ff;
+  --admin-warning-hover: #ffd0df;
+  --admin-disabled: #302c49;
+  --admin-disabled-text: #bcb6d7;
+  --admin-toast: #31294b;
+  --admin-toast-text: #faf4ff;
+  --admin-shadow: #06041085;
+  --admin-toast-link: #e2c8ff;
+  --admin-modal: #18192f;
+  --admin-modal-border: #454560;
+  --admin-backdrop: #040417b8;
+  --admin-option-border: #585676;
+  --admin-option-text: #e2caff;
+  --admin-option-rule: #ccaaff;
+  --admin-option-bg: #302447;
+  --admin-password-bg: #101127;
+  --admin-password-text: #dfc6ff;
+  --admin-mobile-rule: #484860;
+  --admin-selection-rule: #383553;
+  --admin-selection-text: #e6dcff;
+  --admin-clear: #9994af;
+  --admin-checkbox: #a5a3bd;
+  --admin-checked-row: #27203e;
+  --admin-checked-fill: #caa9ff;
+  --admin-tick: #251535;
+  --admin-review-text: #bbb8d3;
+  --admin-review-rule: #514762;
+  --admin-review-line: #33324a;
+  --admin-review-name: #f3efff;
+  --admin-hint: #c4bed9;
+  --admin-mobile-panel: #111125;
+  --admin-mobile-divider: #393550;
+  --accent: var(--admin-accent);
+  --line: var(--admin-rule);
+  --soft: var(--admin-secondary);
+  --ease: cubic-bezier(0.2, 0.72, 0.2, 1);
+  scroll-behavior: smooth;
+  scroll-padding-top: 105px;
+  color-scheme: dark;
+  interpolate-size: allow-keywords;
 }
-
-.head {
-  margin: 0 0 var(--space-8);
-}
-
-/* 섹션 이름표 (6-7). */
-.sectionLabel {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-2);
-  color: var(--cyan);
-  font-family: var(--display);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.3em;
-}
-
-.dot {
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: 50%;
-  background: var(--cyan);
-}
-
-.title {
+.page {
+  background: var(--bg);
+  color: var(--admin-foreground);
   margin: 0;
-  font-size: var(--text-lg);
-  letter-spacing: var(--title-tracking);
-}
-
-/* 제목 아래 설명. 긴 글은 measure까지만 넓어진다 (4절). */
-.lead {
-  max-width: var(--measure);
-  margin: var(--space-3) 0 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.loading {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-/* 빈 목록은 표 자리에 muted 글자로 알린다 (6-5). */
-.empty {
-  margin: 0;
-  padding: var(--space-12) 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  text-align: center;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-/* ---------------- 회원 목록 (6-5) ---------------- */
-
-.rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--line);
-}
-
-/*
- * 한 줄에 사람, 날짜, 버튼이다. 버튼 칸은 내용만큼, 날짜 칸은 고정, 나머지를 사람이 가진다.
- * 행마다 아래 1px line, 마우스를 올린 행은 panel 배경이다 (6-5).
- */
-.row {
-  display: grid;
-  grid-template-columns: 1fr 7rem auto;
-  align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4) var(--space-3);
-  border-bottom: 1px solid var(--line);
-  transition: background var(--hover-duration) var(--ease-out);
-}
-
-.row:hover {
-  background: var(--panel);
-}
-
-.who {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.name {
-  font-size: var(--text-base);
-}
-
-/* 이메일은 길고 공백이 없어 좁은 화면에서 칸을 넘는다. 아무 데서나 끊는다. */
-.email {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  overflow-wrap: anywhere;
-}
-
-/* 날짜는 mono, muted (5절, 6-5). */
-.date {
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: var(--text-sm);
-}
-
-.rowActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  justify-content: flex-end;
-}
-
-/* ---------------- 안내 상자 (6-3) ---------------- */
-
-.alert {
-  margin: 0 0 var(--space-6);
-  padding: var(--space-3) var(--space-4);
-  background: var(--panel);
-  border-left: 3px solid var(--coral);
-  color: var(--ink);
-  font-size: var(--text-sm);
-}
-
-.notice {
-  margin: 0 0 var(--space-6);
-  padding: var(--space-3) var(--space-4);
-  background: var(--panel);
-  border-left: 3px solid var(--lilac);
-  color: var(--ink);
-  font-size: var(--text-sm);
-}
-
-.alert a {
-  color: var(--lilac);
-}
-
-.alert a:hover {
-  color: var(--violet);
-}
-
-/* ---------------- 버튼 (6-1) ---------------- */
-
-.button,
-.danger {
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius);
-  font-family: var(--sans);
-  font-size: var(--text-sm);
   font-weight: 500;
+  font-size: 16px;
+  word-break: keep-all;
+  letter-spacing: -0.025em;
+}
+.page :global(.wrap) {
+  width: var(--home-width);
+  margin: auto;
+}
+.page a,
+.page button,
+.page summary {
+  font: inherit;
+  color: inherit;
+  text-decoration: none;
   cursor: pointer;
-  white-space: nowrap;
-  transition: all var(--hover-duration) var(--ease-out);
+  transition: color 0.25s;
 }
-
-/* 기본: 투명 배경, line-strong 테두리. 올리면 테두리와 글자가 lilac이 된다 (6-1). */
-.button {
-  background: transparent;
-  color: var(--ink);
-  border: 1px solid var(--line-strong);
-}
-
-.button:hover:not(:disabled) {
-  border-color: var(--lilac);
-  color: var(--lilac);
-}
-
-/* 위험: 투명 배경, coral 테두리와 글자 (6-1). */
-.danger {
-  background: transparent;
-  color: var(--coral);
-  border: 1px solid var(--coral);
-}
-
-.danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--coral) 12%, transparent);
-}
-
-/* 비활성 버튼은 원래 모양에 투명도 40% (6-1). */
-.button:disabled,
-.danger:disabled {
-  opacity: 40%;
-  cursor: default;
-}
-
-/* 안내 문장 안에 들어가는 "다시 시도". 문장 흐름에 맞춰 밑줄 링크처럼 둔다. */
-.inlineButton {
+.page button {
+  border: none;
   padding: 0;
   background: none;
-  border: none;
-  color: var(--lilac);
-  font-family: inherit;
-  font-size: inherit;
-  text-decoration: underline;
-  cursor: pointer;
+  letter-spacing: inherit;
 }
-
-.inlineButton:hover {
-  color: var(--violet);
+.page :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
 }
-
-/* ---------------- 페이지 번호 (6-5) ---------------- */
-
-.pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  margin-top: var(--space-8);
+.page [hidden] {
+  display: none !important;
 }
-
-.pageButton,
-.pageNowButton,
-.pageStep {
-  padding: var(--space-1) var(--space-3);
-  background: transparent;
-  border: 1px solid var(--line);
-  /* 페이지 번호의 모서리는 4px (4절). */
-  border-radius: var(--radius-badge);
-  font-family: var(--mono);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  transition: all var(--hover-duration) var(--ease-out);
+.page svg {
+  fill: none;
+  stroke: currentColor;
+  width: 22px;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-
-.pageButton {
-  color: var(--muted);
+.page {
+  --border: var(--admin-divider);
+  --faint: var(--admin-muted);
+  --danger: var(--admin-warning);
 }
-
-.pageButton:hover {
-  color: var(--ink);
-  border-color: var(--line-strong);
+.page button,
+.page a,
+.page input {
+  -webkit-tap-highlight-color: transparent;
 }
-
-/* 지금 페이지는 lilac 테두리와 글자 (6-5). */
-.pageNowButton {
-  color: var(--lilac);
-  border-color: var(--lilac);
+.page button:not(:disabled):hover,
+.page a:hover {
+  color: var(--accent);
 }
-
-.pageStep {
-  color: var(--muted);
-}
-
-.pageStep:hover:not(:disabled) {
-  color: var(--ink);
-  border-color: var(--line-strong);
-}
-
-.pageStep:disabled {
-  opacity: 40%;
+.page button:disabled {
   cursor: default;
 }
-
-/* 760px보다 좁으면 표 형태 목록은 줄 단위로 바뀐다 (4절). */
-@media (max-width: 760px) {
-  .row {
-    grid-template-columns: 1fr;
-    gap: var(--space-3);
+.page svg {
+  flex: none;
+  vertical-align: middle;
+}
+.page :global(.sr) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.page :global(.wrap) {
+  margin: 0 auto;
+  flex: 1;
+  padding: clamp(42px, 6vh, 86px) 0 70px;
+  outline: none;
+}
+.page :global(.mast),
+.page :global(.tools),
+.page :global(.search),
+.page :global(.sections),
+.page :global(.actions),
+.page :global(.summary),
+.page :global(.pager),
+.page :global(#pages),
+.page :global(#filters),
+.page :global(.detailLine),
+.page :global(#notice) {
+  display: flex;
+  align-items: center;
+}
+.page :global(.mast),
+.page :global(.tools),
+.page :global(.summary) {
+  justify-content: space-between;
+}
+.page :global(.mast) {
+  border-bottom: 1px solid var(--admin-tab-rule);
+  gap: 24px;
+}
+.page :global(.sections) {
+  position: relative;
+  align-self: stretch;
+  gap: clamp(24px, 3vw, 46px);
+  padding-bottom: 23px;
+}
+.page :global(.sections) a {
+  display: flex;
+  align-items: start;
+  white-space: nowrap;
+  font-size: clamp(31px, 3.28vw, 50px);
+  font-weight: 725;
+  line-height: 1.18;
+  letter-spacing: -0.062em;
+  color: var(--admin-tab-selected-muted);
+  transition: color 0.28s;
+}
+.page :global(.sections) a[aria-current],
+.page :global(.sections) a:hover {
+  color: var(--admin-tab-current);
+}
+.page :global(.sections) sup {
+  font-size: 0.42em;
+  letter-spacing: -0.05em;
+  color: var(--accent);
+  margin: 3px 0 0 9px;
+}
+.page :global(.sections) i {
+  position: absolute;
+  bottom: -1px;
+  height: 3px;
+  left: 0;
+  background: var(--accent);
+  transition:
+    transform 0.45s var(--ease),
+    width 0.42s var(--ease);
+}
+.page :global(.search) {
+  position: relative;
+  width: clamp(200px, 22vw, 300px);
+  gap: 10px;
+  color: var(--faint);
+  border-bottom: 1px solid var(--admin-underline);
+  margin-bottom: 18px;
+}
+.page :global(.search):after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  left: 0;
+  width: 100%;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.33s var(--ease);
+}
+.page :global(.search):focus-within:after {
+  transform: none;
+}
+.page :global(.search):focus-within {
+  color: var(--accent);
+}
+.page :global(.search) svg {
+  width: 18px;
+}
+.page input[type='search'] {
+  flex: 1;
+  min-width: 0;
+  height: 45px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--admin-input);
+  outline: none;
+  font: inherit;
+  font-size: 16px;
+  letter-spacing: -0.03em;
+}
+.page input::placeholder {
+  color: var(--faint);
+}
+.page input:focus + kbd,
+.page input:not(:placeholder-shown) + kbd {
+  display: none;
+}
+.page kbd {
+  font: 14px monospace;
+  color: var(--admin-placeholder);
+}
+.page :global(.desk) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.72fr) minmax(310px, 1fr);
+  gap: 6%;
+}
+.page :global(.desk) > section {
+  min-width: 0;
+}
+.page :global(.tools) {
+  padding: 19px 0 13px;
+  min-height: 72px;
+  gap: 5px;
+}
+.page :global(#filters) {
+  gap: 22px;
+  font-weight: 590;
+}
+.page :global(#filters) button,
+.page :global(#order) {
+  color: var(--faint);
+  font-size: 14px;
+  min-height: 42px;
+  white-space: nowrap;
+}
+.page :global(#filters) button {
+  font-size: 16px;
+}
+.page :global(#filters) button[aria-pressed='true'],
+.page :global(#filters) button:hover,
+.page :global(#order):hover {
+  color: var(--accent);
+}
+.page :global(#filters) strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+.page :global(#order) svg {
+  width: 17px;
+  margin-left: 6px;
+  transition: transform 0.35s var(--ease);
+}
+.page :global(#order):global(.desc) svg {
+  transform: rotate(180deg);
+}
+.page :global(.columns) {
+  display: grid;
+  grid-template-columns: 20% minmax(0, 1fr) 119px 26px;
+  align-items: center;
+  gap: 10px;
+}
+.page :global(#headings) {
+  padding: 0 15px 13px;
+  color: var(--faint);
+  font-size: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.page :global(.item) {
+  display: block;
+  position: relative;
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.page :global(.row) {
+  width: 100%;
+  min-height: 77px;
+  padding: 12px 15px;
+  text-align: left;
+  position: relative;
+  transition: background 0.22s;
+}
+.page :global(.row):before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+  width: 3px;
+  transform: scaleY(0);
+  transition: transform 0.28s var(--ease);
+}
+.page :global(.row)[aria-expanded='true']:before {
+  transform: scaleY(1);
+}
+.page :global(.row)[aria-expanded='true'] {
+  background: linear-gradient(
+    100deg,
+    var(--admin-active-start),
+    var(--admin-active-mid) 76%,
+    var(--admin-active-end)
+  );
+  color: white;
+}
+.page :global(.row):hover {
+  background-color: var(--admin-hover);
+}
+.page :global(.name) {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.page :global(.email),
+.page :global(.date) {
+  font-size: 15px;
+  color: var(--soft);
+  letter-spacing: -0.013em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.page :global(.date) {
+  font-variant-numeric: tabular-nums;
+}
+.page :global(.row)[aria-expanded='true'] :global(.name),
+.page :global(.row)[aria-expanded='true'] svg {
+  color: var(--accent);
+}
+.page :global(.row) svg {
+  width: 20px;
+  justify-self: end;
+  color: var(--admin-chevron);
+  transition:
+    transform 0.38s var(--ease),
+    color 0.3s;
+}
+.page :global(.row)[aria-expanded='true'] svg {
+  transform: translateX(5px);
+}
+.page :global(.row):hover svg {
+  transform: translateX(4px);
+}
+.page :global(#slot) {
+  min-width: 0;
+  position: relative;
+}
+.page :global(#profile) {
+  position: sticky;
+  top: 96px;
+  padding-top: 37px;
+}
+.page :global(.summary) {
+  padding-bottom: 15px;
+  min-height: 44px;
+}
+.page :global(.summary) b {
+  font-size: 19px;
+  letter-spacing: -0.05em;
+}
+.page :global(.pager) {
+  gap: 10px;
+  color: var(--soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.page :global(.pager) button {
+  width: 32px;
+  height: 36px;
+}
+.page :global(.pager) button:disabled {
+  opacity: 0.32;
+}
+.page :global(.pager) svg {
+  width: 18px;
+}
+.page :global(.card) {
+  aspect-ratio: 60/37;
+  position: relative;
+  container-type: inline-size;
+  border-radius: 13px;
+  background: var(--admin-card) url('member-front.webp') center/cover;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--admin-card-rim);
+  color: #fff;
+}
+.page :global(.card) img,
+.page :global(.card) strong {
+  position: absolute;
+  left: 6.5%;
+}
+.page :global(.card) :global(.word) {
+  top: 10.5%;
+  width: 32%;
+}
+.page :global(.card) strong {
+  bottom: 10.5%;
+  font-size: 8.1cqw;
+  line-height: 1.2;
+  letter-spacing: -0.06em;
+  max-width: 46%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.page :global(.card) :global(.signature) {
+  width: 34%;
+  bottom: 29%;
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 0.6s var(--ease);
+}
+.page :global(.card):global(.pending) :global(.signature) {
+  clip-path: inset(0 100% 0 0);
+}
+.page :global(.card):after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    109deg,
+    transparent 25%,
+    #fff3 49%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+}
+.page :global(.card):global(.issued):after {
+  transform: translateX(120%);
+  transition: transform 0.8s var(--ease);
+}
+.page :global(.info) {
+  margin: 18px 0 26px;
+}
+.page :global(.detailLine) {
+  min-height: 42px;
+  gap: 8px;
+  line-height: 1.45;
+  font-size: 15px;
+}
+.page :global(.detailLine) dt {
+  min-width: 68px;
+  color: var(--faint);
+  font-size: 14px;
+}
+.page :global(.detailLine) dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.page :global(.detailLine) button {
+  margin-left: auto;
+  min-width: 36px;
+  min-height: 40px;
+  color: var(--soft);
+}
+.page :global(.detailLine) :global(#issue) {
+  border: 0;
+  min-height: 44px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--admin-outline);
+}
+.page :global(.detailLine) :global(#issue):hover {
+  text-decoration-color: currentColor;
+}
+.page :global(.detailLine) svg {
+  width: 18px;
+}
+.page :global(.actions) {
+  gap: 12px;
+}
+.page :global(.actions) button,
+.page :global(#empty) button {
+  font-size: 16px;
+  font-weight: 640;
+  min-height: 50px;
+  padding: 0 18px;
+  transition:
+    background 0.22s,
+    transform 0.18s,
+    color 0.25s;
+}
+.page :global(.actions) button:active:not(:disabled) {
+  transform: scale(0.975);
+}
+.page :global(.secondary) {
+  border: 1px solid var(--admin-outline);
+}
+.page button:global(.primary) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  color: var(--admin-on-primary);
+  background: var(--admin-accent);
+  flex: 1;
+}
+.page button:global(.primary):not(:disabled):hover {
+  color: var(--admin-on-hover);
+  background: var(--admin-primary-hover);
+}
+.page button:global(.danger) {
+  background: var(--danger);
+}
+.page button:global(.danger):not(:disabled):hover {
+  background: var(--admin-warning-hover);
+}
+.page button:global(.primary):disabled {
+  background: var(--admin-disabled);
+  color: var(--admin-disabled-text);
+}
+.page :global(.primary) svg {
+  width: 20px;
+}
+.page :global(#profile) :global(.actions) :global(.secondary) {
+  flex: 0.45;
+}
+.page
+  [data-mode='members']
+  :global(#profile)
+  :global(.actions)
+  :global(.secondary) {
+  flex: 1;
+  white-space: nowrap;
+}
+.page :global(#empty) {
+  text-align: center;
+  padding: 90px 0;
+}
+.page :global(#empty) h2 {
+  font-size: 23px;
+  letter-spacing: -0.04em;
+}
+.page :global(#empty) button {
+  color: var(--accent);
+}
+.page :global(#pages) {
+  justify-content: center;
+  gap: 6px;
+  padding-top: 18px;
+}
+.page :global(#pages) button {
+  width: 40px;
+  height: 42px;
+  color: var(--soft);
+}
+.page :global(#pages) button[aria-current] {
+  color: var(--accent);
+  font-weight: 720;
+  border-bottom: 2px solid;
+}
+.page :global(#notice) {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--admin-toast);
+  color: var(--admin-toast-text);
+  box-shadow: 0 8px 30px var(--admin-shadow);
+  padding: 16px 22px;
+  font-size: 15px;
+  gap: 24px;
+  z-index: 8;
+  line-height: 1.5;
+  max-width: 94%;
+  width: max-content;
+}
+.page :global(#notice):empty {
+  display: none;
+}
+.page :global(#notice) button {
+  color: var(--admin-toast-link);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.page dialog {
+  background: var(--admin-modal);
+  color: inherit;
+  border: 1px solid var(--admin-modal-border);
+  width: min(92%, 454px);
+  padding: 32px;
+  overflow-wrap: anywhere;
+}
+.page dialog::backdrop {
+  background: var(--admin-backdrop);
+}
+.page dialog h2 {
+  margin: 0 0 24px;
+  font-size: 27px;
+  letter-spacing: -0.05em;
+}
+.page dialog strong {
+  font-size: 19px;
+}
+.page :global(#description),
+.page :global(#address) {
+  color: var(--soft);
+  line-height: 1.55;
+}
+.page :global(#address) {
+  margin: 4px 0 20px;
+  word-break: break-all;
+  font-size: 15px;
+}
+.page :global(#description) {
+  min-height: 48px;
+  font-size: 15px;
+  margin: 16px 0 26px;
+}
+.page dialog :global(.actions) {
+  justify-content: flex-end;
+}
+.page dialog :global(.primary) {
+  max-width: 175px;
+}
+.page :global(#options) {
+  display: flex;
+  gap: 6px;
+}
+.page :global(#options) label {
+  position: relative;
+  flex: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  border: 1px solid var(--admin-option-border);
+  color: var(--soft);
+}
+.page :global(#options) label:has(:checked) {
+  color: var(--admin-option-text);
+  border-color: var(--admin-option-rule);
+  background: var(--admin-option-bg);
+}
+.page :global(#options) label:has(:focus-visible) {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.page :global(#options) input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+.page :global(#options) code {
+  background: var(--admin-password-bg);
+  color: var(--admin-password-text);
+  padding: 14px;
+  font-size: 17px;
+  flex: 1;
+  letter-spacing: 0.04em;
+  text-align: center;
+}
+.page [aria-busy='true'] :global(.row) {
+  pointer-events: none;
+}
+@media (max-width: 1080px) {
+  .page :global(.desk) {
+    gap: 4%;
+    grid-template-columns: minmax(0, 1.55fr) minmax(304px, 1fr);
   }
-
-  .rowActions {
-    justify-content: flex-start;
+  .page :global(.columns) {
+    grid-template-columns: 19% minmax(0, 1fr) 90px 18px;
   }
+  .page :global(.wrap) {
+    width: 90%;
+  }
+  .page :global(.row) :global(.email),
+  .page :global(.date) {
+    font-size: 14px;
+  }
+  .page :global(#filters) {
+    gap: 14px;
+  }
+}
+@media (max-width: 940px) {
+  .page :global(.row) {
+    padding-inline: 12px;
+  }
+  .page :global(.columns) {
+    gap: 6px;
+  }
+  .page :global(#filters) button {
+    font-size: 14px;
+  }
+}
+@media (max-width: 820px) {
+  .page :global(.wrap) {
+    padding: 32px 0 45px;
+  }
+  .page :global(.mast) {
+    display: block;
+    border: none;
+  }
+  .page :global(.sections) {
+    gap: 26px;
+    border-bottom: 1px solid var(--admin-mobile-rule);
+    padding-bottom: 16px;
+  }
+  .page :global(.sections) a {
+    font-size: clamp(26px, 7.5vw, 34px);
+  }
+  .page :global(.sections) sup {
+    margin-left: 6px;
+  }
+  .page :global(.search) {
+    width: 100%;
+    margin: 15px 0 0;
+  }
+  .page :global(.search) input {
+    height: 46px;
+  }
+  .page :global(.desk) {
+    display: block;
+  }
+  .page :global(.tools) {
+    padding: 12px 0 5px;
+    min-height: 63px;
+  }
+  .page :global(.tools) strong {
+    font-size: 16px;
+  }
+  .page :global(#headings) {
+    display: none;
+  }
+  .page :global(.columns) {
+    grid-template-columns: minmax(0, 1fr) auto 24px;
+    grid-template-rows: auto auto;
+    row-gap: 5px;
+    column-gap: 9px;
+  }
+  .page :global(.row) {
+    min-height: 77px;
+    padding: 14px 9px;
+  }
+  .page :global(.row) :global(.name) {
+    grid-area: 1/1;
+    font-size: 18px;
+  }
+  .page :global(.row) :global(.email) {
+    grid-area: 2/1/3/3;
+  }
+  .page :global(.row) :global(.date) {
+    grid-area: 1/2;
+    font-size: 13px;
+  }
+  .page :global(.row) svg {
+    grid-area: 1/3/3/4;
+    transform: rotate(90deg);
+    width: 18px;
+  }
+  .page :global(.row)[aria-expanded='true'] svg {
+    transform: rotate(-90deg);
+  }
+  .page :global(.row):hover:not([aria-expanded='true']) svg {
+    transform: rotate(90deg);
+  }
+  .page :global(.row)[aria-expanded='true'] {
+    background: none;
+  }
+  .page :global(.row)[aria-expanded='true']:before {
+    display: none;
+  }
+  .page :global(#profile) {
+    position: static;
+    padding: 0 8px 19px;
+  }
+  .page :global(.summary) {
+    display: none;
+  }
+  .page :global(.card) {
+    width: min(100%, 370px);
+    margin: auto;
+  }
+  .page :global(.info) {
+    margin: 12px 0;
+  }
+  .page :global(.detailLine) {
+    min-height: 34px;
+    font-size: 14px;
+  }
+  .page :global(.actions) button {
+    font-size: 15px;
+    min-height: 46px;
+    padding-inline: 10px;
+  }
+  .page :global(#filters) {
+    gap: 14px;
+  }
+  .page :global(.actions) {
+    gap: 9px;
+  }
+  .page :global(#notice) {
+    font-size: 14px;
+    bottom: 14px;
+    padding: 12px 16px;
+    gap: 12px;
+  }
+  .page dialog {
+    padding: 23px;
+  }
+  .page :global(#options) label {
+    font-size: 15px;
+  }
+}
+@media (max-width: 480px) {
+  .page kbd {
+    display: none;
+  }
+  .page :global(.wrap) {
+    width: 89%;
+  }
+  .page :global(#filters) {
+    gap: 10px;
+  }
+  .page :global(#order) {
+    font-size: 13px;
+  }
+  .page :global(#order) svg {
+    margin-left: 2px;
+    width: 14px;
+  }
+  .page :global(.sections) {
+    gap: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+.page :global(#notice) {
+  pointer-events: none;
+}
+.page :global(#notice) button {
+  pointer-events: auto;
+}
+.page :global(.detailLine) :global(.copyWrap) {
+  margin-left: auto;
+}
+.page :global(#lost) {
+  padding-block: 80px;
+  line-height: 1.7;
+}
+@media (min-width: 821px) and (max-width: 1100px) {
+  .page :global(.row) :global(.name) {
+    font-size: 16px;
+    white-space: normal;
+    word-break: keep-all;
+  }
+  .page :global(.row) :global(.email) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+.page :global(.card)[data-role='1'] {
+  filter: brightness(0.84) saturate(1.26) hue-rotate(-7deg);
+}
+.page :global(.card)[data-role='2'] {
+  filter: saturate(0.34) brightness(1.24) hue-rotate(-5deg);
+}
+.page :global(.detailLine) dd:not(:global(.copyWrap)) {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.page :global(.out) {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: nowrap;
+}
+.page :global(#batch) {
+  margin-left: auto;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 15px;
+  font-weight: 650;
+  min-height: 42px;
+  padding-inline: 10px;
+  margin-right: 10px;
+}
+.page :global(#batch):before,
+.page :global(.selecting) :global(.row):before {
+  content: '';
+  width: 15px;
+  height: 15px;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+.page :global(#batch):before {
+  background:
+    linear-gradient(
+        135deg,
+        transparent 42%,
+        currentColor 43% 55%,
+        transparent 56%
+      )
+      6px 3px/6px 7px no-repeat,
+    linear-gradient(
+        45deg,
+        transparent 38%,
+        currentColor 39% 60%,
+        transparent 61%
+      )
+      3px 6px/4px 4px no-repeat;
+}
+.page :global(#batch)[aria-pressed='true']:before {
+  display: none;
+}
+.page :global(#batch):hover,
+.page :global(#clear):hover {
+  color: white;
+}
+.page :global(#checkbar),
+.page :global(#checkbar) label,
+.page :global(#basket) h2,
+.page :global(#chosen) > div,
+.page :global(#reviewList) > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.page :global(#checkbar) {
+  justify-content: space-between;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--admin-selection-rule);
+  font-size: 14px;
+  color: var(--admin-selection-text);
+}
+.page :global(#checkbar) label,
+.page :global(#clear) {
+  cursor: pointer;
+  min-height: 44px;
+}
+.page :global(#clear):disabled {
+  color: var(--admin-clear);
+}
+.page :global(#all) {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--admin-accent);
+  margin: 0;
+}
+.page :global(.selecting) :global(#headings),
+.page :global(.selecting) :global(.row) svg {
+  display: none;
+}
+.page :global(.selecting) :global(.row) {
+  position: relative;
+  padding-left: 46px;
+  grid-template-columns: 20% minmax(0, 1fr) auto;
+  transition: background 0.22s;
+}
+.page :global(.selecting) :global(.row):before {
+  transform: none;
+  background: none;
+  position: absolute;
+  left: 14px;
+  top: calc(50% - 9px);
+  width: 18px;
+  height: 18px;
+  color: var(--admin-checkbox);
+}
+.page :global(.selecting) :global(.row)[aria-pressed='true'] {
+  background: var(--admin-checked-row);
+}
+.page :global(.selecting) :global(.row)[aria-pressed='true']:before {
+  background: var(--admin-checked-fill);
+  border-color: var(--admin-checked-fill);
+}
+.page :global(.selecting) :global(.row):after {
+  content: '';
+  position: absolute;
+  left: 20px;
+  top: calc(50% - 6px);
+  height: 9px;
+  width: 5px;
+  border: solid var(--admin-tick);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.21s var(--ease);
+}
+.page :global(.selecting) :global(.row)[aria-pressed='true']:after {
+  transform: rotate(45deg) scale(1);
+}
+.page :global(#basket) {
+  position: sticky;
+  top: 90px;
+  padding-top: 28px;
+}
+.page :global(#basket) h2 {
+  font-size: 20px;
+  letter-spacing: -0.05em;
+  margin: 0 0 20px;
+}
+.page :global(#basket) h2 span {
+  color: var(--accent);
+}
+.page :global(#chosen),
+.page :global(#reviewList) {
+  font-size: 15px;
+  color: var(--admin-review-text);
+  overflow: auto;
+  max-height: 48vh;
+  border-top: 1px solid var(--admin-review-rule);
+}
+.page :global(#chosen):empty {
+  padding: 22px 0;
+}
+.page :global(#chosen):not(:has(div)) {
+  padding: 24px 0;
+}
+.page :global(#chosen) > div,
+.page :global(#reviewList) > div {
+  min-height: 56px;
+  border-bottom: 1px solid var(--admin-review-line);
+}
+.page :global(#chosen) b,
+.page :global(#reviewList) b {
+  color: var(--admin-review-name);
+  white-space: nowrap;
+}
+.page :global(#chosen) span,
+.page :global(#reviewList) span {
+  overflow-wrap: anywhere;
+}
+.page :global(#chosen) button {
+  margin-left: auto;
+  min-width: 36px;
+  height: 40px;
+}
+.page :global(#chosen) svg {
+  width: 17px;
+}
+.page :global(#review) {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 24px;
+}
+.page :global(#batchDialog) p {
+  color: var(--admin-hint);
+  line-height: 1.5;
+}
+.page :global(#batchDialog) {
+  max-height: 90dvh;
+  overflow: auto;
+}
+.page :global(#reviewList) {
+  max-height: 39dvh;
+}
+.page :global(.mast) {
+  scroll-margin-top: 85px;
+}
+@media (max-width: 820px) {
+  .page :global(.summary) {
+    display: flex;
+    max-width: 370px;
+    margin: auto;
+    padding-bottom: 5px;
+  }
+  .page :global(.summary) b {
+    font-size: 15px;
+    color: var(--soft);
+  }
+  .page :global(.pager) button {
+    width: 42px;
+    height: 42px;
+  }
+  .page :global(#batch) {
+    font-size: 14px;
+    padding: 0 3px;
+    margin-right: 5px;
+  }
+  .page :global(#basket) {
+    position: fixed;
+    z-index: 6;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 12px 5% calc(12px + env(safe-area-inset-bottom));
+    background: var(--admin-mobile-panel);
+    border-top: 1px solid var(--admin-mobile-divider);
+  }
+  .page :global(#basket) h2,
+  .page :global(#chosen) {
+    display: none;
+  }
+  .page :global(#review) {
+    margin: 0;
+    font-size: 15px;
+  }
+  .page :global(.selecting) {
+    padding-bottom: 95px;
+  }
+  .page :global(.selecting) :global(.row) {
+    grid-template-columns: 1fr auto;
+    scroll-margin-bottom: 88px;
+  }
+  .page :global(.selecting) :global(.row) :global(.email) {
+    grid-column: 1/3;
+  }
+  .page :global(#reviewList) {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page :global(.card),
+  .page :global(.selecting) :global(.row),
+  .page :global(.selecting) :global(.row):after {
+    transition: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .page :global(#basket) {
+    top: auto;
+  }
+  .page :global(.desk) {
+    overflow-anchor: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .page :global(.selecting) :global(.row) {
+    min-height: 68px;
+    padding-block: 9px;
+  }
+}
+.page :global(.wrap) {
+  font: inherit;
+  line-height: 1.35;
+}
+.page :global(.detailLine) dd:not(:global(.copyWrap)) {
+  min-width: 0;
+}
+.page :global(.detailLine) dt,
+.page :global(.detailLine) dd,
+.page :global(.pager) {
+  line-height: 1.45;
+}
+.page :global(#profile) {
+  overflow-anchor: none;
+}
+.page :global(#profile) strong,
+.page :global(.detailLine) dd {
+  display: block;
+}
+.page :global(.changing) {
+  display: block;
+  animation: incoming 0.36s var(--ease) both;
+}
+@keyframes incoming {
+  from {
+    opacity: 0;
+    transform: translateY(var(--dy));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page :global(.departing) {
+  position: absolute;
+  left: 0;
+  opacity: 0;
+  animation: outgoing 0.145s ease-in both;
+}
+@keyframes outgoing {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--dy)));
+  }
+}
+.page :global(.moving) {
+  position: relative;
+  display: block;
+}
+.page :global(.moving) :global(.changing) {
+  animation-delay: 0.145s;
+}
+.page :global(.card) {
+  transition: filter 0.51s var(--ease);
+}
+.page :global(#profile) :global(.detailLine) :global(.copyWrap) {
+  margin-left: auto;
+}
+.page :global(#notice) {
+  max-width: min(94%, 640px);
+  overflow-wrap: anywhere;
+}
+.page :global(#notice) button {
+  pointer-events: auto;
+}
+.page :global(.problem) {
+  color: var(--danger);
+  line-height: 1.55;
+  margin-block: 14px;
+  overflow-wrap: anywhere;
+}
+.page :global(#batchDialog) :global(#reviewList) {
+  max-height: 35dvh;
+}
+.page dialog[open],
+.page :global(#basket),
+.page :global(.desk) {
+  animation: appear 0.32s var(--ease) both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.page :global(#basket),
+.page :global(.desk) {
+  animation-fill-mode: backwards;
+}
+.page :global(#options) code {
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.page :global(#pages) {
+  flex-wrap: wrap;
+}
+.page :global(#pages) button {
+  min-width: 32px;
+}
+.page :global(#rows) :global(.row) {
+  scroll-margin-top: 86px;
+}
+.page :global(#profile) :global(.card) strong {
+  line-height: 1.25;
+}
+@media (max-width: 820px) {
+  .page :global(#profile) {
+    scroll-margin-top: 154px;
+  }
+  .page :global(.selecting) :global(#rows) {
+    padding-bottom: 80px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page :global(.departing) {
+    display: none;
+  }
+  .page :global(.changing) {
+    opacity: 1;
+  }
+}
+
+.page :global(.card) strong :global(.moving) > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

@@ -1,0 +1,9 @@
+/* 소개 화면만 쓰는 값. 여러 화면이 쓰는 값과 표지 색은 tokens.css에 있다. */
+:root {
+  --board-fff: #fff;
+  --about-shade: #0b0912df;
+  --about-spine: #17152e42;
+  --about-panel: #15162b;
+  --about-rule: #393b58;
+  --about-disabled: #858398;
+}

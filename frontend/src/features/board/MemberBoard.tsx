@@ -68,8 +68,9 @@ function Board({ section, user, view: View }: Props & { user: AuthUser }) {
             if (!data.content.length) throw new Error('글을 찾을 수 없습니다.')
           } else data = await api.list(section, page, tab, query.trim())
           if (active) {
-            if (page > 0 && !data.content.length)
-              go(Math.max(0, data.totalPages - 1))
+            const lastPage = Math.max(0, data.totalPages - 1)
+            if (page > 0 && !data.content.length && page !== lastPage)
+              go(lastPage)
             else load({ key, data })
           }
         } catch (e) {
