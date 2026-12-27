@@ -97,3 +97,86 @@ test('답글 수정 요청 중에는 변경과 취소를 잠그고 실패하면 
   expect(input.readOnly).toBe(false)
   expect(input.value).toBe('고친 내용')
 })
+
+test.each(['등록', '수정'])(
+  '늦은 목록 응답이 답글 %s 실패 안내를 지우지 않는다',
+  async (action) => {
+    const draft = await openThread()
+    let finish!: (rows: (typeof row)[]) => void
+    const pending = new Promise<(typeof row)[]>((resolve) => {
+      finish = resolve
+    })
+    vi.mocked(fetchReplies).mockReturnValueOnce(pending)
+    vi.mocked(reply).mockResolvedValueOnce(row)
+    fireEvent.change(draft, { target: { value: '첫 답글' } })
+    fireEvent.click(screen.getByText('등록 ↑'))
+    await waitFor(() => expect(draft.value).toBe(''))
+
+    const editing = action === '수정'
+    const request = editing ? changeReply : reply
+    vi.mocked(request).mockRejectedValueOnce(new Error('요청 실패'))
+    if (editing) fireEvent.click(screen.getByText('답글 수정'))
+    const input = editing
+      ? screen.getByLabelText<HTMLInputElement>('답글 수정')
+      : draft
+    const submit = screen.getByText(editing ? '저장' : '등록 ↑')
+    fireEvent.change(input, { target: { value: '두 번째 내용' } })
+    fireEvent.click(submit)
+    await screen.findByRole('alert')
+    finish([row, { ...row, id: 3, content: '첫 답글' }])
+    await screen.findByText('첫 답글')
+    expect(screen.getByRole('alert').textContent).toContain('요청 실패')
+    expect(input.value).toBe('두 번째 내용')
+
+    if (editing) vi.mocked(changeReply).mockResolvedValueOnce(undefined)
+    else vi.mocked(reply).mockResolvedValueOnce(row)
+    fireEvent.click(submit)
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  },
+)
+
+test('목록 재시도에 성공하면 조회 오류만 사라진다', async () => {
+  const input = await openThread()
+  vi.mocked(fetchReplies).mockRejectedValueOnce(new Error('조회 실패'))
+  vi.mocked(reply)
+    .mockResolvedValueOnce(row)
+    .mockRejectedValueOnce(new Error('등록 실패'))
+  const submit = screen.getByText('등록 ↑')
+  fireEvent.change(input, { target: { value: '첫 답글' } })
+  fireEvent.click(submit)
+  await screen.findByText('다시 시도')
+  fireEvent.change(input, { target: { value: '두 번째 답글' } })
+  fireEvent.click(submit)
+  await screen.findByText('등록 실패')
+  fireEvent.click(screen.getByText('다시 시도'))
+  await waitFor(() => expect(screen.queryByText('다시 시도')).toBeNull())
+  expect(screen.getByRole('alert').textContent).toBe('등록 실패')
+})
+
+test.each(['취소', '저장', '저장 실패 후 취소'])(
+  '다른 답글을 수정하다 %s해도 등록 실패 안내와 초안이 남는다',
+  async (action) => {
+    const draft = await openThread()
+    vi.mocked(reply).mockRejectedValueOnce(new Error('등록 실패'))
+    fireEvent.change(draft, { target: { value: '미등록 답글' } })
+    fireEvent.click(screen.getByText('등록 ↑'))
+    await screen.findByText('등록 실패')
+
+    fireEvent.click(screen.getByText('답글 수정'))
+    fireEvent.change(screen.getByLabelText('답글 수정'), {
+      target: { value: '수정 내용' },
+    })
+    if (action === '저장 실패 후 취소') {
+      vi.mocked(changeReply).mockRejectedValueOnce(new Error('수정 실패'))
+      fireEvent.click(screen.getByText('저장'))
+      await screen.findByText('수정 실패')
+      expect(screen.getByText('등록 실패')).toBeTruthy()
+    }
+    if (action === '저장')
+      vi.mocked(changeReply).mockResolvedValueOnce(undefined)
+    fireEvent.click(screen.getByText(action === '저장' ? '저장' : '취소'))
+    await screen.findByText('답글 수정')
+    expect(screen.getByRole('alert').textContent).toBe('등록 실패')
+    expect(draft.value).toBe('미등록 답글')
+  },
+)

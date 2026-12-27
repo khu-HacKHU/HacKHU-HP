@@ -17,7 +17,9 @@ import { Save, Manage, type Actions } from './MemberActions'
 function Thread({ item, actions }: { item: Item; actions: Actions }) {
   const [rows, setRows] = useState<Reply[]>([]),
     [draft, set] = useState(''),
-    [error, warn] = useState(''),
+    [loadError, setLoadError] = useState(''),
+    [replyError, setReplyError] = useState(''),
+    [editError, setEditError] = useState(''),
     [busy, wait] = useState(false)
   const [editing, edit] = useState<Reply | null>(null),
     [text, change] = useState(''),
@@ -35,11 +37,11 @@ function Thread({ item, actions }: { item: Item; actions: Actions }) {
       }
       if (live) {
         setRows(data)
-        warn('')
+        setLoadError('')
       }
     }
     load().catch((e) => {
-      if (live) warn(reason(e))
+      if (live) setLoadError(reason(e))
     })
     return () => {
       live = false
@@ -47,6 +49,7 @@ function Thread({ item, actions }: { item: Item; actions: Actions }) {
   }, [item.id, item.replies, limit, retry])
   async function submit() {
     if (busy || !(editing ? text : draft).trim()) return
+    const setSubmitError = editing ? setEditError : setReplyError
     wait(true)
     try {
       if (editing) {
@@ -57,10 +60,11 @@ function Thread({ item, actions }: { item: Item; actions: Actions }) {
         set((current) => (current === draft ? '' : current))
         more(Math.max(limit, item.replies + 1))
       }
+      setSubmitError('')
       again((n) => n + 1)
       actions.refresh()
     } catch (e) {
-      warn(reason(e))
+      setSubmitError(reason(e))
     } finally {
       wait(false)
     }
@@ -74,6 +78,7 @@ function Thread({ item, actions }: { item: Item; actions: Actions }) {
             {toDateText(r.createdAt)}{' '}
             {r.adminEdited ? '· 관리자 수정' : r.editedAt ? '· 수정됨' : ''}
           </small>
+          {editing?.id === r.id && editError && <p role="alert">{editError}</p>}
           {editing?.id === r.id ? (
             <form
               onSubmit={(e) => {
@@ -89,7 +94,14 @@ function Thread({ item, actions }: { item: Item; actions: Actions }) {
                 onChange={(e) => change(e.target.value)}
               />
               <button disabled={!text.trim() || busy}>저장</button>
-              <button type="button" disabled={busy} onClick={() => edit(null)}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  edit(null)
+                  setEditError('')
+                }}
+              >
                 취소
               </button>
             </form>
@@ -122,11 +134,13 @@ function Thread({ item, actions }: { item: Item; actions: Actions }) {
       {rows.length >= limit && item.replies > rows.length && (
         <button onClick={() => more(limit + 50)}>답글 더 보기</button>
       )}
-      {error && (
+      {loadError && (
         <p role="alert">
-          {error} <button onClick={() => again((n) => n + 1)}>다시 시도</button>
+          {loadError}{' '}
+          <button onClick={() => again((n) => n + 1)}>다시 시도</button>
         </p>
       )}
+      {replyError && <p role="alert">{replyError}</p>}
       <form
         onSubmit={(e) => {
           e.preventDefault()
