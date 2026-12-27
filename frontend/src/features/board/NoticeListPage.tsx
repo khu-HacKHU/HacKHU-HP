@@ -1,4 +1,3 @@
-import '../../styles/notice-view.css'
 /*
  * 공지 목록 화면 (#30).
  *

@@ -29,7 +29,7 @@
   display: block;
   width: 100%;
   padding: 8px 0 12px;
-  border-bottom: 1px solid var(--board-726c91);
+  border-bottom: 1px solid var(--board-input-rule);
   resize: vertical;
 }
 .editor .input {

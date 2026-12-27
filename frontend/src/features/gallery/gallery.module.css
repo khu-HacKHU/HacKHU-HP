@@ -1,4 +1,7 @@
 .page {
+  --gallery-gap: 4.875rem;
+  --gallery-shadow: 0 8px 22px #03031466, 0 0 0 1px #eeeaff42;
+  --gallery-screen: #08081a;
   width: var(--home-width);
   margin: 0 auto;
   padding-bottom: var(--section-y);
@@ -412,7 +415,7 @@ li:nth-child(even) .front {
 }
 .page .editor .submit {
   background: var(--home-accent);
-  color: var(--board-211238);
+  color: var(--board-on-accent);
   font-weight: 680;
 }
 @keyframes appear {
