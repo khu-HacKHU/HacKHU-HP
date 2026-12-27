@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { Community } from './Community'
 import { changeReply, fetchReplies, reply } from './memberApi'
@@ -296,4 +303,114 @@ test('접힌 동안 등록 실패 시 초안과 안내가 남고 재시도할 �
   await waitFor(() => expect(input.value).toBe(''))
   expect(reply).toHaveBeenCalledTimes(2)
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+async function startSavingEdit() {
+  const draft = await openThread()
+  fireEvent.change(draft, { target: { value: '미등록 초안' } })
+  let finish!: () => void
+  let fail!: (error: Error) => void
+  vi.mocked(changeReply)
+    .mockClear()
+    .mockReturnValueOnce(
+      new Promise<void>((resolve, reject) => {
+        finish = resolve
+        fail = reject
+      }),
+    )
+  fireEvent.click(screen.getByText('답글 수정'))
+  fireEvent.change(screen.getByLabelText('답글 수정'), {
+    target: { value: '수정한 답글' },
+  })
+  fireEvent.click(screen.getByText('저장'))
+  expect(changeReply).toHaveBeenCalledTimes(1)
+  expect(screen.getByText<HTMLButtonElement>('저장').disabled).toBe(true)
+  const toggle = () => fireEvent.click(screen.getByText('답글 1'))
+  toggle()
+  return { toggle, finish, fail }
+}
+
+test('수정 저장 중 접었다 펴도 같은 답글을 다시 저장하거나 삭제할 수 없다', async () => {
+  const { toggle, finish } = await startSavingEdit()
+  toggle()
+  await screen.findByText(/^(저장|답글 수정)$/)
+  const edit = screen.queryByText('답글 수정')
+  if (edit) fireEvent.click(edit)
+  fireEvent.click(screen.getByText('저장'))
+  expect(changeReply).toHaveBeenCalledTimes(1)
+  expect(screen.queryByText('답글 삭제')).toBeNull()
+  expect(screen.getByText<HTMLButtonElement>('등록 ↑').disabled).toBe(true)
+  expect(screen.getByText<HTMLButtonElement>('취소').disabled).toBe(true)
+  vi.mocked(fetchReplies).mockResolvedValue([
+    { ...row, content: '서버의 최신 답글' },
+  ])
+  await act(async () => finish())
+  await screen.findByText('서버의 최신 답글')
+  expect(screen.getByLabelText<HTMLInputElement>('답글').value).toBe(
+    '미등록 초안',
+  )
+  expect(screen.getByText<HTMLButtonElement>('답글 삭제').disabled).toBe(false)
+})
+
+test('접힌 동안 수정에 실패하면 편집 내용과 안내를 복원하고 재시도한다', async () => {
+  const { toggle, fail } = await startSavingEdit()
+  await act(async () => fail(new Error('수정 실패')))
+  toggle()
+  expect((await screen.findByRole('alert')).textContent).toBe('수정 실패')
+  const input = screen.getByLabelText<HTMLInputElement>('답글 수정')
+  expect(input.value).toBe('수정한 답글')
+  expect(input.readOnly).toBe(false)
+  vi.mocked(changeReply).mockResolvedValueOnce(undefined)
+  vi.mocked(fetchReplies).mockResolvedValue([
+    { ...row, content: '수정한 답글' },
+  ])
+  fireEvent.click(screen.getByText('저장'))
+  await screen.findByText('수정한 답글')
+  expect(changeReply).toHaveBeenCalledTimes(2)
+  expect(changeReply).toHaveBeenLastCalledWith(1, 2, '수정한 답글')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('접힌 동안 수정에 성공하면 펼칠 때 최신 답글을 조회한다', async () => {
+  const { toggle, finish } = await startSavingEdit()
+  await act(async () => finish())
+  vi.mocked(fetchReplies).mockResolvedValue([
+    { ...row, content: '새 답글 내용' },
+  ])
+  toggle()
+  expect(screen.queryByText(row.content)).toBeNull()
+  await screen.findByText('새 답글 내용')
+  expect(screen.queryByLabelText('답글 수정')).toBeNull()
+})
+
+test('삭제 확인과 처리 중에는 같은 글의 수정과 등록을 막는다', async () => {
+  HTMLDialogElement.prototype.showModal ??= function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close ??= function () {
+    this.open = false
+  }
+  const draft = await openThread()
+  fireEvent.change(draft, { target: { value: '다음 답글' } })
+  let finish!: () => void
+  vi.mocked(changeReply)
+    .mockClear()
+    .mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve
+      }),
+    )
+  fireEvent.click(screen.getByText('답글 삭제'))
+  const confirm = within(
+    screen.getByRole('dialog'),
+  ).getByText<HTMLButtonElement>('삭제')
+  fireEvent.click(confirm)
+  expect(confirm.disabled).toBe(true)
+  expect(screen.getByText<HTMLButtonElement>('답글 수정').disabled).toBe(true)
+  expect(screen.getByText<HTMLButtonElement>('등록 ↑').disabled).toBe(true)
+  expect(changeReply).toHaveBeenCalledTimes(1)
+  vi.mocked(fetchReplies).mockResolvedValue([])
+  await act(async () => finish())
+  expect(screen.queryByText('답글 수정')).toBeNull()
+  expect(screen.getByText<HTMLButtonElement>('등록 ↑').disabled).toBe(false)
 })

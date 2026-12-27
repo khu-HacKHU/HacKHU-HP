@@ -33,23 +33,25 @@ function useDraft() {
 function Thread({
   item,
   actions,
-  draft,
+  show,
 }: {
   item: Item
   actions: Actions
-  draft: ReturnType<typeof useDraft>
+  show: boolean
 }) {
+  const draft = useDraft()
   const [rows, setRows] = useState<Reply[]>([]),
     [loadError, setLoadError] = useState(''),
     [editError, setEditError] = useState(''),
     [savingEdit, setSavingEdit] = useState(false)
-  const busy = draft.pending || savingEdit
   const [editing, edit] = useState<Reply | null>(null),
     [text, change] = useState(''),
     [deleting, remove] = useState<Reply | null>(null)
+  const busy = draft.pending || savingEdit || !!deleting
   const [limit, more] = useState(50),
     [retry, again] = useState(0)
   useEffect(() => {
+    if (!show) return
     let live = true
     async function load() {
       const data = await fetchReplies(item.id)
@@ -69,7 +71,8 @@ function Thread({
     return () => {
       live = false
     }
-  }, [item.id, item.replies, limit, retry])
+  }, [show, item.id, item.replies, limit, retry])
+  if (!show) return null
   async function submit() {
     if (busy || !(editing ? text : draft.text).trim()) return
     const setSubmitError = editing ? setEditError : draft.setError
@@ -78,6 +81,9 @@ function Thread({
     try {
       if (editing) {
         await changeReply(item.id, editing.id, text)
+        setRows((rows) =>
+          rows.map((r) => (r.id === editing.id ? { ...r, content: text } : r)),
+        )
         edit(null)
       } else {
         await reply(item.id, draft.text)
@@ -205,7 +211,6 @@ function Post({
   actions: Actions
   focus: boolean
 }) {
-  const draft = useDraft()
   const [expanded, toggle] = useState(focus)
   const total = item.choices.reduce((a, c) => a + c.count, 0)
   const show = expanded
@@ -264,7 +269,7 @@ function Post({
         </button>
         <Manage item={item} actions={actions} />
       </div>
-      {show && <Thread draft={draft} item={item} actions={actions} />}
+      <Thread show={show} item={item} actions={actions} />
     </article>
   )
 }
