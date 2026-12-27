@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { test, vi, expect } from 'vitest'
-import { AboutPage } from './AboutPage'
+import { AboutPage, ContactLink } from './AboutPage'
+import { activities, contacts, intro, join } from './clubIntro'
 import { GuideLibrary } from './GuideLibrary'
 
 const auth = vi.hoisted(() => ({
@@ -26,11 +27,70 @@ test('하단 홈 링크에 홈과 같은 워드마크만 표시한다', () => {
   expect(link.textContent).toBe('')
 })
 
-test('문의 이메일을 펼치지 않아도 볼 수 있다', () => {
+test('공개 이메일을 기본으로 펼치고 표시 주소와 메일 링크에 같은 값을 쓴다', () => {
+  const address = contacts.find((contact) => contact.kind === 'email')?.address
+  expect(address).toBeTruthy()
   renderAbout()
-  const link = screen.getByRole('link', { name: 'khuhackhu@gmail.com' })
-  expect(link.getAttribute('href')).toBe('mailto:khuhackhu@gmail.com')
+  const link = screen.getByRole('link', { name: address })
+  expect(link.textContent).toBe(address)
+  expect(link.getAttribute('href')).toBe('mailto:' + address)
   expect(link.closest('details')?.open).toBe(true)
+})
+
+test.each([
+  'javascript:alert(1)',
+  'http://example.com',
+  '//example.com',
+  'https://',
+  'https:///missing-host',
+  'https://invalid host',
+  'https://example.com:invalid',
+])('외부 주소 %s는 링크 없이 글자로만 보인다', (address) => {
+  render(<ContactLink kind="link" address={address} />)
+  expect(screen.getByText(address)).toBeDefined()
+  expect(screen.queryByRole('link')).toBeNull()
+})
+
+test('HTTPS 연락처는 원래 창과 참조 주소를 넘기지 않고 새 탭에서 연다', () => {
+  const address = 'https://example.com/club'
+  render(<ContactLink kind="link" address={address} />)
+  const link = screen.getByRole('link', { name: address })
+  expect(link.getAttribute('href')).toBe(address)
+  expect(link.getAttribute('target')).toBe('_blank')
+  expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+})
+
+test.each([
+  'javascript:alert(1)',
+  'qa@example..test',
+  'qa@-example.test',
+  'qa@example-.test',
+  'qa..club@example.test',
+  'qa@example.test?subject=test',
+])('잘못된 이메일 %s는 글자로만 보인다', (address) => {
+  render(<ContactLink kind="email" address={address} />)
+  expect(screen.getByText(address)).toBeDefined()
+  expect(screen.queryByRole('link')).toBeNull()
+})
+
+test('공개 소개 문구와 모든 연락처에 개인 휴대전화 번호가 없다', () => {
+  const hasMobile = (text: string) =>
+    /(?:0|\+820?)1[016789]\d{7,8}/.test(text.replace(/[\s().-]/g, ''))
+  for (const sample of [
+    '01000000000',
+    '011-000-0000',
+    '+82 10 0000 0000',
+    '(010) 0000-0000',
+    '010 . 0000 . 0000',
+    '+82 (0)10 0000 0000',
+  ]) {
+    expect(hasMobile(sample)).toBe(true)
+  }
+  expect(hasMobile(JSON.stringify({ intro, activities, join, contacts }))).toBe(
+    false,
+  )
+  const { container } = renderAbout()
+  expect(hasMobile(container.textContent)).toBe(false)
 })
 
 test('활동을 키보드로 바꾸면 설명과 공개 자료가 같이 바뀐다', () => {
