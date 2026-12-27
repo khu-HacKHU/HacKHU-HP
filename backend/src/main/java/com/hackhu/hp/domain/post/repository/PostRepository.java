@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 
@@ -30,6 +31,11 @@ public interface PostRepository extends Repository<Post, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Post p where p.id = :id and p.boardType = :boardType")
     Optional<Post> findForUpdate(Long id, BoardType boardType);
+
+    /** 첨부만 바뀌어도 글의 수정 시각을 트리거가 갱신하도록 제목을 같은 값으로 쓴다. */
+    @Modifying(clearAutomatically = true)
+    @Query("update Post p set p.title = p.title where p.id = :id and p.boardType = :boardType")
+    void touchForAttachmentChange(Long id, BoardType boardType);
 
     Page<Post> findByBoardType(BoardType boardType, Pageable pageable);
 
