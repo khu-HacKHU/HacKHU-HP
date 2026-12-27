@@ -20,8 +20,7 @@
   --cyan: #5cc8e8;
   --coral: #f0727a;
 
-  /* 화면 공용 값 (2절, 4절). 메인, 소개, 인증 화면이 같이 쓴다. 한 화면만 쓰는 값은 그 화면의
-   * *.module.css에 둔다. */
+  /* 화면 공용 값 (2절, 4절). 한 화면만 쓰는 값은 그 화면의 *.module.css에 둔다. */
   --home-width: min(86%, 1290px);
   --home-gap: 6%;
   --home-accent: #ccadff;
@@ -30,6 +29,15 @@
   --about-dim: #06071ad9;
   --auth-disabled: #302c49;
   --auth-muted: #bfbbd5;
+  --thread: #e5ccff;
+  --board-input-rule: #726c91;
+  --board-placeholder: #ada9c8;
+  --board-on-accent: #211238;
+  --board-primary-hover: #e2cdff;
+  --board-dialog: #1a1b34;
+  --board-backdrop: #060618db;
+  --board-close: #121326;
+  --highlight-ink: #fff;
 
   /* 글꼴 (3절). 파일은 main.tsx에서 번들에 넣는다. 외부 CDN을 거치지 않는다.
    *
@@ -107,10 +115,6 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --hover-duration: 0.14s;
   --reveal-duration: 520ms;
-}
-
-:root {
-  --thread: #e5ccff;
 }
 [data-cover='0'] {
   --sheet: #bb93ff;
@@ -209,8 +213,4 @@ html {
 
 main:focus {
   outline: none;
-}
-
-:root {
-  --thread: #e5ccff;
 }

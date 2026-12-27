@@ -59,7 +59,7 @@
 
 `line`(1.4:1)은 장식용 구분선에만 쓰고, 입력창처럼 모양을 알아봐야 하는 테두리에는 `line-strong`을 쓴다.
 
-화면 공용 값. 메인, 소개, 인증 화면이 같이 쓰고 `tokens.css` 끝 블록에 있다.
+여러 화면이 함께 쓰는 값은 `tokens.css`에 둔다.
 
 | 이름 | 값 | 쓰는 곳 |
 |---|---|---|
@@ -71,6 +71,14 @@
 | `about-dim` | `#06071ad9` | 확인 창 뒤 배경 |
 | `auth-disabled` | `#302c49` | 누를 수 없는 버튼 배경, 안내 띠 |
 | `auth-muted` | `#bfbbd5` | 누를 수 없는 버튼 글자, 탈퇴 링크 |
+| `board-input-rule` | `#726c91` | 게시판과 갤러리 입력 밑줄 |
+| `board-placeholder` | `#ada9c8` | 입력 예시 글자 |
+| `board-on-accent` | `#211238` | 강조 배경 위 글자 |
+| `board-primary-hover` | `#e2cdff` | 게시판과 갤러리 주요 버튼 호버 배경 |
+| `board-dialog` | `#1a1b34` | 게시판과 갤러리 대화상자 배경 |
+| `board-backdrop` | `#060618db` | 대화상자 뒤 배경 |
+| `board-close` | `#121326` | 대화상자 닫기 버튼 배경 |
+| `highlight-ink` | `#fff` | 소개 화면 강조 글자와 선택한 투표 항목 글자 |
 
 로그인과 가입 화면의 후디 그림은 캔버스라 CSS 변수 대신 `features/auth/hood.ts` 맨 위 상수로 색을 둔다.
 

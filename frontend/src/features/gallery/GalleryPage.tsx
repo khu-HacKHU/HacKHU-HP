@@ -1,4 +1,3 @@
-import '../../styles/gallery-view.css'
 import { useSearchParams } from 'react-router'
 import {
   useCallback,

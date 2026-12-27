@@ -20,6 +20,7 @@ html:has(.reader[open]) {
   scrollbar-width: none;
 }
 .reader::backdrop {
+  --reader-shade: rgb(7 7 22 / 0.86);
   background: var(--reader-shade);
 }
 .paper {

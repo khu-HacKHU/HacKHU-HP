@@ -85,7 +85,7 @@
     margin: 0;
   }
   .search {
-    border-bottom: 1px solid var(--board-726c91);
+    border-bottom: 1px solid var(--board-input-rule);
     gap: 10px;
     width: 225px;
     color: var(--mut);
@@ -105,7 +105,7 @@
     outline: 2px solid var(--key);
   }
   ::placeholder {
-    color: var(--board-ada9c8);
+    color: var(--board-placeholder);
   }
   .search input:focus-visible,
   form input:focus-visible {
@@ -115,7 +115,7 @@
   .primary:enabled:hover,
   a.primary:hover {
     background: var(--key);
-    color: var(--board-211238);
+    color: var(--board-on-accent);
     font-weight: 680;
     padding: 0 18px;
     display: inline-flex;
@@ -126,12 +126,12 @@
   }
   .primary:enabled:hover,
   a.primary:hover {
-    background: var(--board-e2cdff);
+    background: var(--board-primary-hover);
   }
   dialog {
     padding: 0;
     border: none;
-    background: var(--board-1a1b34);
+    background: var(--board-dialog);
     color: var(--fg);
     width: min(92vw, 810px);
     max-width: none;
@@ -139,7 +139,7 @@
     overscroll-behavior: contain;
   }
   dialog::backdrop {
-    background: var(--board-060618db);
+    background: var(--board-backdrop);
   }
   .x {
     position: absolute;
@@ -147,7 +147,7 @@
     top: 12px;
     width: 42px;
     font-size: 26px;
-    background: var(--board-121326);
+    background: var(--board-close);
     z-index: 3;
   }
   @media (max-width: 660px) {

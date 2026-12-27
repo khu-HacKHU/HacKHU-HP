@@ -1,4 +1,3 @@
-import '../../styles/member-board.css'
 import { useEffect, useState } from 'react'
 import type { AuthUser } from '../../lib/session'
 import { useAuth } from '../../lib/useAuth'

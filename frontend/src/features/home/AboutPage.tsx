@@ -1,4 +1,3 @@
-import '../../styles/about.css'
 import { useState, useRef } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../lib/useAuth'
