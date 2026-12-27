@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import { Button } from '../../components/Button'
 import { AlbumImage } from '../../components/AlbumImage'
 import { usePhotoMotion } from './usePhotoMotion'
 import type { AlbumDetail } from './types'
@@ -118,9 +119,9 @@ export function AlbumDetailView({
           <time>{album.eventDate}</time>
         </div>
         {album.canDelete && !confirming && (
-          <button className={s.danger} onClick={() => setConfirm(album.id)}>
+          <Button variant="danger" onClick={() => setConfirm(album.id)}>
             앨범 삭제
-          </button>
+          </Button>
         )}
         <button
           aria-label="목록으로"
@@ -135,17 +136,17 @@ export function AlbumDetailView({
       {confirming && (
         <div className={s.confirm}>
           <p>앨범과 안의 사진이 모두 지워져요. 삭제할까요?</p>
-          <button
-            className={s.danger}
+          <Button
+            variant="danger"
             onClick={onDelete}
             disabled={deleting}
             ref={confirmButton}
           >
             삭제
-          </button>
-          <button disabled={deleting} onClick={() => setConfirm(null)}>
+          </Button>
+          <Button disabled={deleting} onClick={() => setConfirm(null)}>
             취소
-          </button>
+          </Button>
         </div>
       )}
       <div className={s.stage} ref={stage} {...gesture}>

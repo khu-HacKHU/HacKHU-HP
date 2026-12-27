@@ -14,6 +14,7 @@ import { Link, NavLink, useNavigate } from 'react-router'
 import { logout } from '../features/auth/api'
 import type { AuthUser } from '../lib/session'
 import { useAuth } from '../lib/useAuth'
+import { Button } from './Button'
 import s from './Header.module.css'
 import { ROLE_LABEL } from './roleLabel'
 
@@ -124,14 +125,14 @@ export function Header() {
             </NavLink>
           ))}
           {session && menuOpen && (
-            <button
-              type="button"
+            <Button
+              variant="text"
               className={s.smallLogout}
               disabled={leaving}
               onClick={onLogout}
             >
               로그아웃
-            </button>
+            </Button>
           )}
         </nav>
 
@@ -159,20 +160,21 @@ export function Header() {
         {/* 복구가 끝나기 전에는 로그인 여부를 단정하지 않는다. 버튼이 깜빡이는 것을 막는다. */}
         {restoring ? null : session === null ? (
           <div className={s.auth}>
-            <Link
-              className={s.button}
+            <Button
+              variant="text"
               onClick={() => setMenuOpen(false)}
               to="/login"
             >
               로그인
-            </Link>
-            <Link
-              className={s.primaryButton}
+            </Button>
+            <Button
+              variant="text"
+              className={s.signup}
               onClick={() => setMenuOpen(false)}
               to="/signup"
             >
               가입하기
-            </Link>
+            </Button>
           </div>
         ) : (
           <div className={s.auth}>
@@ -180,21 +182,17 @@ export function Header() {
             <span className={`${s.badge} ${ROLE_CLASS[session.user.role]}`}>
               {ROLE_LABEL[session.user.role]}
             </span>
-            <NavLink
-              className={s.button}
-              onClick={() => setMenuOpen(false)}
-              to="/me"
-            >
+            <Button variant="text" onClick={() => setMenuOpen(false)} to="/me">
               내 정보
-            </NavLink>
-            <button
-              className={s.button + ' ' + s.logout}
-              type="button"
+            </Button>
+            <Button
+              variant="text"
+              className={s.logout}
               onClick={onLogout}
               disabled={leaving}
             >
               로그아웃
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -203,14 +201,9 @@ export function Header() {
       {logoutFailed && (
         <p className={s.alert} role="alert">
           로그아웃하지 못했습니다. 공용 PC라면 꼭 다시 시도해 주세요.{' '}
-          <button
-            className={s.button}
-            type="button"
-            onClick={onLogout}
-            disabled={leaving}
-          >
+          <Button variant="text" onClick={onLogout} disabled={leaving}>
             다시 시도
-          </button>
+          </Button>
         </p>
       )}
     </header>

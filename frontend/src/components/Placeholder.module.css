@@ -30,26 +30,12 @@
   display: flex;
   align-items: center;
   gap: var(--space-6);
+  flex-wrap: wrap;
 }
-.button,
-.primaryButton {
-  color: var(--home-accent);
+.card > a,
+.actions {
   width: fit-content;
   margin-top: var(--space-4);
-  text-underline-offset: var(--space-1);
-}
-.primaryButton {
-  background: var(--lilac);
-  color: var(--on-lilac);
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius);
-  text-decoration: none;
-}
-.button:hover {
-  color: var(--ink);
-}
-.primaryButton:hover {
-  background: var(--violet);
 }
 @media (max-width: 760px) {
   .card {

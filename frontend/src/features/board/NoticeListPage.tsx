@@ -18,6 +18,7 @@ import {
 } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useReflow } from '../../lib/useReflow'
+import { Button } from '../../components/Button'
 import { NoticePoster } from '../../components/NoticePoster'
 
 import { BoardHeader } from '../../components/BoardHeader'
@@ -208,13 +209,7 @@ export function NoticeListPage({
           <p className={s.warning} role="alert">
             공지를 불러오지 못했습니다.
           </p>
-          <button
-            type="button"
-            className={s.button}
-            onClick={() => setAttempt((n) => n + 1)}
-          >
-            다시 시도
-          </button>
+          <Button onClick={() => setAttempt((n) => n + 1)}>다시 시도</Button>
         </>
       ) : (
         <>

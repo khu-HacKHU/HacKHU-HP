@@ -1,4 +1,4 @@
-import { Link } from 'react-router'
+import { Button } from './Button'
 import { useAuth } from '../lib/useAuth'
 import s from './Placeholder.module.css'
 
@@ -35,9 +35,7 @@ export function PageMessage({
           {body}
         </p>
         {note && <p className={s.note}>{note}</p>}
-        <Link className={s.button} to={to}>
-          {action}
-        </Link>
+        <Button to={to}>{action}</Button>
       </div>
     </section>
   )
@@ -73,12 +71,10 @@ export function MemberOnly({
             먼저 로그인하세요.
           </p>
           <div className={s.actions}>
-            <Link className={s.primaryButton} to="/login">
+            <Button variant="primary" to="/login">
               로그인하기
-            </Link>
-            <Link className={s.button} to="/signup">
-              가입하기
-            </Link>
+            </Button>
+            <Button to="/signup">가입하기</Button>
           </div>
         </div>
       </section>

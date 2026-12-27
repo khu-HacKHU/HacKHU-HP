@@ -16,12 +16,11 @@
     color 0.2s,
     transform 0.24s;
 }
-:where(.tools, .viewer, .grid, .flat) button:hover,
+:where(.tools, .viewer, .grid, .flat) button:enabled:hover,
 :where(.tools, .viewer, .grid, .flat) button[aria-pressed='true'] {
   color: var(--home-accent);
 }
 :where(.tools, .viewer, .grid, .flat) button:disabled {
-  opacity: 0.42;
   cursor: default;
 }
 :where(.tools, .viewer, .grid, .flat) :focus-visible {
@@ -356,12 +355,6 @@ li:nth-child(even) .front {
   overflow: hidden;
   max-width: 86vw;
   animation: appear 0.36s var(--ease-out);
-}
-.viewer .danger {
-  color: var(--coral);
-  white-space: nowrap;
-  font-size: 14px;
-  min-height: 42px;
 }
 .confirm {
   position: absolute;

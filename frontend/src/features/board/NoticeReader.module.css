@@ -125,7 +125,6 @@ html:has(.reader[open]) {
   font-size: var(--text-sm);
 }
 .reader button:disabled {
-  opacity: 0.5;
   cursor: default;
 }
 .reader button span {

@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react'
 import { AuthContext } from '../../lib/authContext'
+import { Button } from '../../components/Button'
 import { BoardHeader } from '../../components/BoardHeader'
 import board from '../../components/BoardShell.module.css'
 import { AlbumDetailView } from './AlbumDetailView'
@@ -343,7 +344,7 @@ function Gallery({ canUpload }: { canUpload: boolean }) {
       {listError ? (
         <>
           <p role="alert">앨범 목록을 불러오지 못했어요.</p>
-          <button onClick={reload}>다시 시도</button>
+          <Button onClick={reload}>다시 시도</Button>
         </>
       ) : loading ? (
         <p className={s.empty}>불러오는 중...</p>
