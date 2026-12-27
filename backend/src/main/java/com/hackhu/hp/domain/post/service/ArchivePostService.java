@@ -143,6 +143,10 @@ public class ArchivePostService {
                             .collect(Collectors.toMap(Attachment::getId, Function.identity()));
         }
 
+        boolean attachmentsChanged =
+                !uploads.isEmpty()
+                        || !request.attachmentIds()
+                                .equals(existing.stream().map(Attachment::getId).toList());
         Set<Long> keep = new HashSet<>(request.attachmentIds());
         List<Attachment> removed =
                 existing.stream().filter(a -> !keep.contains(a.getId())).toList();
@@ -152,8 +156,16 @@ public class ArchivePostService {
         }
         attach(user, post, uploads, request.attachmentIds().size());
 
+        boolean textChanged =
+                !post.getTitle().equals(request.title())
+                        || !post.getContent().equals(request.content());
         post.edit(request.title(), request.content());
         postRepository.flush();
+        if (attachmentsChanged && !textChanged) {
+            // 첨부 변경을 먼저 반영한 뒤 영속성 컨텍스트를 비우고 트리거가 바꾼 시각을 다시 읽는다.
+            postRepository.touchForAttachmentChange(postId, BOARD);
+            post = support.find(BOARD, postId);
+        }
         support.logAdminAction(user, post, "수정");
         deleteObjectsAfterCommit(
                 post.getId(), removed.stream().map(Attachment::getObjectKey).toList());

@@ -2,12 +2,14 @@ package com.hackhu.hp.domain.post.controller;
 
 import static com.hackhu.hp.global.auth.LoginUserRequests.loginUser;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
@@ -61,6 +63,7 @@ import software.amazon.awssdk.core.exception.SdkClientException;
 @ExtendWith(OutputCaptureExtension.class)
 class ArchivePostApiTest {
 
+    private static final Instant BASE = Instant.parse("2026-11-20T11:00:00Z");
     private static final long AUTHOR = 9301L;
     private static final long OTHER_MEMBER = 9302L;
     private static final long ADMIN = 9303L;
@@ -362,18 +365,47 @@ class ArchivePostApiTest {
     }
 
     @Test
+    void 첨부만_삭제하면_수정_시각이_늦어진다() throws Exception {
+        long postId = savePost("ARCHIVE", AUTHOR);
+        long keep = saveAttachment(postId, "a.pdf", 0);
+        saveAttachment(postId, "b.pdf", 1);
+
+        assertThat(updateAttachments(postId, List.of(keep), List.of(), "a.pdf")).isAfter(BASE);
+    }
+
+    @Test
+    void 첨부만_추가하면_수정_시각이_늦어진다() throws Exception {
+        long postId = savePost("ARCHIVE", AUTHOR);
+        UUID upload = saveUpload(AUTHOR, "new.pdf", PDF);
+
+        assertThat(updateAttachments(postId, List.of(), List.of(upload), "new.pdf")).isAfter(BASE);
+    }
+
+    @Test
+    void 첨부만_교체하면_수정_시각이_늦어진다() throws Exception {
+        long postId = savePost("ARCHIVE", AUTHOR);
+        saveAttachment(postId, "old.pdf", 0);
+        UUID upload = saveUpload(AUTHOR, "new.pdf", PDF);
+
+        assertThat(updateAttachments(postId, List.of(), List.of(upload), "new.pdf")).isAfter(BASE);
+    }
+
+    @Test
+    void 글과_첨부가_그대로면_수정_시각을_유지한다() throws Exception {
+        long postId = savePost("ARCHIVE", AUTHOR);
+        long keep = saveAttachment(postId, "a.pdf", 0);
+
+        assertThat(updateAttachments(postId, List.of(keep), List.of(), "a.pdf")).isEqualTo(BASE);
+    }
+
+    @Test
     void 새_업로드_없이_첨부_순서만_바꿔도_반영된다() throws Exception {
         long postId = savePost("ARCHIVE", AUTHOR);
         long a = saveAttachment(postId, "a.pdf", 0);
         long b = saveAttachment(postId, "b.pdf", 1);
 
-        String body =
-                "{\"title\":\"순서\",\"content\":\"본문\",\"attachmentIds\":[" + b + "," + a + "]}";
-        mockMvc.perform(
-                        json(put("/api/v1/archive-posts/{id}", postId), body)
-                                .with(as(AUTHOR, Role.MEMBER)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.attachments[0].id").value(b));
+        assertThat(updateAttachments(postId, List.of(b, a), List.of(), "b.pdf", "a.pdf"))
+                .isAfter(BASE);
 
         assertThat(
                         jdbcTemplate.queryForList(
@@ -382,6 +414,29 @@ class ArchivePostApiTest {
                                 postId))
                 .containsExactly(1, 0);
         verify(objectStore, never()).deleteAll(any());
+    }
+
+    @Test
+    void 첨부_교체가_거부되면_기존_첨부와_수정_시각이_그대로다() throws Exception {
+        long postId = savePost("ARCHIVE", AUTHOR);
+        long original = saveAttachment(postId, "old.pdf", 0);
+        UUID upload = saveUpload(OTHER_MEMBER, "new.pdf", PDF);
+
+        mockMvc.perform(
+                        json(
+                                        put("/api/v1/archive-posts/{id}", postId),
+                                        attachmentBody(List.of(), List.of(upload)))
+                                .with(as(AUTHOR, Role.MEMBER)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("POST_INVALID_UPLOAD"));
+
+        mockMvc.perform(get("/api/v1/archive-posts/{id}", postId).with(as(AUTHOR, Role.MEMBER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attachments", hasSize(1)))
+                .andExpect(jsonPath("$.attachments[0].id").value(original))
+                .andExpect(jsonPath("$.updatedAt").value(BASE.toString()));
+        verify(objectStore, never())
+                .deleteAll(argThat(keys -> keys.contains("attachment/obj-" + original)));
     }
 
     @Test
@@ -547,6 +602,32 @@ class ArchivePostApiTest {
 
     // 도우미
 
+    private Instant updateAttachments(
+            long postId, List<Long> keep, List<UUID> uploads, String... expectedFiles)
+            throws Exception {
+        String body = attachmentBody(keep, uploads);
+        var result =
+                mockMvc.perform(
+                                json(put("/api/v1/archive-posts/{id}", postId), body)
+                                        .with(as(AUTHOR, Role.MEMBER)))
+                        .andExpect(status().isOk())
+                        .andExpect(
+                                jsonPath("$.attachments[*].fileName")
+                                        .value(contains(expectedFiles)))
+                        .andExpect(jsonPath("$.createdAt").value(BASE.toString()));
+
+        Instant updatedAt =
+                jdbcTemplate
+                        .queryForObject(
+                                "SELECT updated_at FROM post WHERE id = ?", Timestamp.class, postId)
+                        .toInstant();
+        result.andExpect(jsonPath("$.updatedAt").value(updatedAt.toString()));
+        mockMvc.perform(get("/api/v1/archive-posts/{id}", postId).with(as(AUTHOR, Role.MEMBER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.updatedAt").value(updatedAt.toString()));
+        return updatedAt;
+    }
+
     private static String uploadRequest(String fileName, String contentType, long size) {
         return "{\"files\":[{\"fileName\":\""
                 + fileName
@@ -557,9 +638,21 @@ class ArchivePostApiTest {
                 + "}]}";
     }
 
+    private static String attachmentBody(List<Long> keep, List<UUID> uploads) {
+        return """
+        {"title":"원래 제목","content":"원래 본문","attachmentIds":%s,"uploadIds":[%s]}
+        """
+                .formatted(keep, uploadIdsJson(uploads));
+    }
+
     private static String writeBody(List<UUID> uploadIds) {
-        String ids = String.join(",", uploadIds.stream().map(id -> "\"" + id + "\"").toList());
-        return "{\"title\":\"3주차 자료\",\"content\":\"자료입니다\",\"uploadIds\":[" + ids + "]}";
+        return "{\"title\":\"3주차 자료\",\"content\":\"자료입니다\",\"uploadIds\":["
+                + uploadIdsJson(uploadIds)
+                + "]}";
+    }
+
+    private static String uploadIdsJson(List<UUID> uploadIds) {
+        return String.join(",", uploadIds.stream().map(id -> "\"" + id + "\"").toList());
     }
 
     private MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder builder, String body) {
@@ -581,7 +674,7 @@ class ArchivePostApiTest {
     }
 
     private long savePost(String boardType, long authorId) {
-        Timestamp at = Timestamp.from(Instant.parse("2026-11-20T11:00:00Z"));
+        Timestamp at = Timestamp.from(BASE);
         return jdbcTemplate.queryForObject(
                 "INSERT INTO post (board_type, title, content, author_id, created_at, updated_at)"
                         + " VALUES (?, '원래 제목', '원래 본문', ?, ?, ?) RETURNING id",
