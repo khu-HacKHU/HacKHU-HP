@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { test, vi, expect } from 'vitest'
-import { AboutPage } from './AboutPage'
+import { AboutPage, ContactLink } from './AboutPage'
+import { activities, contacts, intro, join } from './clubIntro'
 import { GuideLibrary } from './GuideLibrary'
 
 const auth = vi.hoisted(() => ({
@@ -31,6 +32,47 @@ test('문의 이메일을 펼치지 않아도 볼 수 있다', () => {
   const link = screen.getByRole('link', { name: 'khuhackhu@gmail.com' })
   expect(link.getAttribute('href')).toBe('mailto:khuhackhu@gmail.com')
   expect(link.closest('details')?.open).toBe(true)
+})
+
+test.each([
+  'javascript:alert(1)',
+  'http://example.com',
+  '//example.com',
+  'https://',
+  'https:///missing-host',
+  'https://invalid host',
+  'https://example.com:invalid',
+])('외부 주소 %s는 링크 없이 글자로만 보인다', (address) => {
+  render(<ContactLink kind="link" address={address} />)
+  expect(screen.getByText(address)).toBeDefined()
+  expect(screen.queryByRole('link')).toBeNull()
+})
+
+test('HTTPS 연락처는 원래 창과 참조 주소를 넘기지 않고 새 탭에서 연다', () => {
+  const address = 'https://example.com/club'
+  render(<ContactLink kind="link" address={address} />)
+  const link = screen.getByRole('link', { name: address })
+  expect(link.getAttribute('href')).toBe(address)
+  expect(link.getAttribute('target')).toBe('_blank')
+  expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+})
+
+test('이메일 자리에 다른 주소를 넣어도 메일 링크를 만들지 않는다', () => {
+  render(<ContactLink kind="email" address="javascript:alert(1)" />)
+  expect(screen.queryByRole('link')).toBeNull()
+})
+
+test('공개 소개 문구와 모든 연락처에 개인 휴대전화 번호가 없다', () => {
+  const mobile =
+    /(?:0|\+82[\s.-]?\(?0?\)?[\s.-]?)1[016789][\s.-]?\d{3,4}[\s.-]?\d{4}/
+  for (const sample of ['01000000000', '011-000-0000', '+82 10 0000 0000']) {
+    expect(sample).toMatch(mobile)
+  }
+  expect(JSON.stringify({ intro, activities, join, contacts })).not.toMatch(
+    mobile,
+  )
+  const { container } = renderAbout()
+  expect(container.textContent).not.toMatch(mobile)
 })
 
 test('활동을 키보드로 바꾸면 설명과 공개 자료가 같이 바뀐다', () => {
