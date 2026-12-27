@@ -414,3 +414,71 @@ test('삭제 확인과 처리 중에는 같은 글의 수정과 등록을 막는
   expect(screen.queryByText('답글 수정')).toBeNull()
   expect(screen.getByText<HTMLButtonElement>('등록 ↑').disabled).toBe(false)
 })
+
+const otherReply = { ...row, id: 3, content: '다른 답글' }
+test.each(['저장 실패 먼저', '목록 응답 먼저'])(
+  '수정 대상이 목록에서 빠져도 취소하고 다른 작업을 계속한다 (%s)',
+  async (order) => {
+    const { toggle, fail } = await startSavingEdit()
+    const reject = () => act(async () => fail(new Error('수정 실패')))
+    if (order === '저장 실패 먼저') await reject()
+    vi.mocked(fetchReplies).mockResolvedValue([otherReply])
+    toggle()
+    await screen.findByText(otherReply.content)
+    if (order === '목록 응답 먼저') {
+      expect(screen.getByText<HTMLButtonElement>('취소').disabled).toBe(true)
+      await reject()
+    }
+    expect(screen.getByText<HTMLButtonElement>('취소').disabled).toBe(false)
+    expect(screen.getByText(/현재 목록/)).toBeTruthy()
+    expect(screen.getByText('수정 실패')).toBeTruthy()
+    expect(screen.getByDisplayValue('수정한 답글')).toBeTruthy()
+    fireEvent.click(screen.getByText('취소'))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText<HTMLButtonElement>('답글 수정').disabled).toBe(
+      false,
+    )
+    expect(screen.getByText<HTMLButtonElement>('답글 삭제').disabled).toBe(
+      false,
+    )
+    expect(screen.getByLabelText<HTMLInputElement>('답글').value).toBe(
+      '미등록 초안',
+    )
+    vi.mocked(reply).mockResolvedValueOnce(row)
+    fireEvent.click(screen.getByText('등록 ↑'))
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>('답글').value).toBe(''),
+    )
+    expect(reply).toHaveBeenLastCalledWith(1, '미등록 초안')
+    expect(changeReply).toHaveBeenCalledTimes(1)
+  },
+)
+
+test('저장 전 목록에서 빠진 답글은 다시 조회되면 편집 초안으로 돌아온다', async () => {
+  await openThread()
+  fireEvent.click(screen.getByText('답글 수정'))
+  fireEvent.change(screen.getByLabelText('답글 수정'), {
+    target: { value: '작성 중' },
+  })
+  const reopen = () => {
+    fireEvent.click(screen.getByText('답글 1'))
+    fireEvent.click(screen.getByText('답글 1'))
+  }
+  vi.mocked(fetchReplies).mockRejectedValueOnce(new Error('조회 실패'))
+  reopen()
+  await screen.findByText('조회 실패')
+  expect(screen.queryByText(/현재 목록/)).toBeNull()
+  expect(screen.getByDisplayValue('작성 중')).toBeTruthy()
+  vi.mocked(fetchReplies).mockResolvedValueOnce([otherReply])
+  fireEvent.click(screen.getByText('다시 시도'))
+  await screen.findByText(otherReply.content)
+  expect(screen.getByText<HTMLButtonElement>('취소').disabled).toBe(false)
+  expect(screen.getByText(/현재 목록/)).toBeTruthy()
+  expect(screen.queryByText('저장')).toBeNull()
+  reopen()
+  await screen.findByText('저장')
+  expect(screen.queryByText(/현재 목록/)).toBeNull()
+  expect(screen.getByLabelText<HTMLInputElement>('답글 수정').value).toBe(
+    '작성 중',
+  )
+})

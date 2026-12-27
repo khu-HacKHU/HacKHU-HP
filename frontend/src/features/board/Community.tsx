@@ -99,6 +99,18 @@ function Thread({
       setPending(false)
     }
   }
+  const cancelEdit = (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => {
+        edit(null)
+        setEditError('')
+      }}
+    >
+      취소
+    </button>
+  )
   return (
     <div className={s.thread}>
       {rows.map((r) => (
@@ -124,16 +136,7 @@ function Thread({
                 onChange={(e) => change(e.target.value)}
               />
               <button disabled={!text.trim() || busy}>저장</button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  edit(null)
-                  setEditError('')
-                }}
-              >
-                취소
-              </button>
+              {cancelEdit}
             </form>
           ) : (
             <>
@@ -161,6 +164,17 @@ function Thread({
           )}
         </div>
       ))}
+      {editing && !rows.some((r) => r.id === editing.id) && (
+        <div className={s.reply}>
+          <p role="alert">
+            수정 중인 답글이 현재 목록에 없습니다. 다른 답글을 작성하려면 수정을
+            취소해 주세요.
+          </p>
+          {editError && <p role="alert">{editError}</p>}
+          <input aria-label="답글 수정 초안" readOnly value={text} />
+          {cancelEdit}
+        </div>
+      )}
       {rows.length >= limit && item.replies > rows.length && (
         <button onClick={() => more(limit + 50)}>답글 더 보기</button>
       )}
