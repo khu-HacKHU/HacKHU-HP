@@ -332,11 +332,9 @@ li:nth-child(even) .front {
   width: 72px;
   aspect-ratio: 1.5;
   flex: none;
-  opacity: 0.55;
 }
-.strip [aria-pressed='true'],
-.editor .strip canvas {
-  opacity: 1;
+.strip button:enabled[aria-pressed='false'] {
+  opacity: 0.55;
 }
 .strip [aria-pressed='true'] {
   outline: 2px solid var(--home-accent);

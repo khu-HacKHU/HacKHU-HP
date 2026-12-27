@@ -39,6 +39,7 @@ test('이동은 링크로 렌더링하고 헤더에서 현재 페이지를 표�
   const link = screen.getByRole('link', { name: '이동' })
   expect(link.getAttribute('href')).toBe('/me')
   fireEvent.click(link)
+  expect(link.getAttribute('aria-current')).toBe('page')
   expect(
     screen.getByRole('link', { name: '내 정보' }).getAttribute('aria-current'),
   ).toBe('page')

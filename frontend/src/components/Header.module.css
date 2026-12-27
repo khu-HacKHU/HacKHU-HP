@@ -135,12 +135,8 @@
   border-color: var(--violet);
 }
 
-.auth .signup,
 .menuLink:hover {
   color: var(--home-accent);
-}
-.auth .signup:hover {
-  color: var(--lilac);
 }
 
 /* ---------------- 메뉴 버튼 (좁은 화면) ---------------- */

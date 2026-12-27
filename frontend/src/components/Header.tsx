@@ -160,15 +160,11 @@ export function Header() {
         {/* 복구가 끝나기 전에는 로그인 여부를 단정하지 않는다. 버튼이 깜빡이는 것을 막는다. */}
         {restoring ? null : session === null ? (
           <div className={s.auth}>
-            <Button
-              variant="text"
-              onClick={() => setMenuOpen(false)}
-              to="/login"
-            >
+            <Button onClick={() => setMenuOpen(false)} to="/login">
               로그인
             </Button>
             <Button
-              variant="text"
+              variant="primary"
               className={s.signup}
               onClick={() => setMenuOpen(false)}
               to="/signup"
