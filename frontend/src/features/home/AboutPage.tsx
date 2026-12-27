@@ -26,7 +26,10 @@ function Jump({ id, children }: { id: string; children: string }) {
 
 export function ContactLink({ kind, address }: Contact) {
   if (kind === 'email') {
-    return /^[^\s@:/?#]+@[^\s@:/?#]+\.[^\s@:/?#]+$/.test(address) ? (
+    // 공개 메일은 점으로 구분한 계정명과 도메인만 받는다. 빈 구간과 도메인 양끝의 하이픈은 허용하지 않는다.
+    const email =
+      /^[\w+-]+(?:\.[\w+-]+)*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i
+    return email.test(address) ? (
       <a href={'mailto:' + address}>{address}</a>
     ) : (
       <span>{address}</span>
