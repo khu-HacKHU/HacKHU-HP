@@ -217,6 +217,7 @@ function Board({ section, user, view: View }: Props & { user: AuthUser }) {
       )}
       {editor && (
         <MemberEditor
+          key={editor === 'new' ? 'new' : editor.id}
           section={section}
           item={editor === 'new' ? undefined : editor}
           draft={draft}

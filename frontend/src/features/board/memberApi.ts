@@ -123,20 +123,49 @@ export function fileSpec(file: File) {
     throw new Error('비어 있지 않은 20MB 이하 파일을 선택하세요.')
   return { fileName: file.name, size: file.size, contentType: formats[ext] }
 }
-async function upload(files: File[]) {
-  if (!files.length) return []
+export type Uploaded = { uploadId: string; expiresAt: number }
+
+export async function upload(
+  files: File[],
+  uploaded: Map<File, Uploaded>,
+  signal: AbortSignal,
+) {
+  // 자료게시판은 발급 응답의 expiresAt을 미확정 첨부의 사용 기한으로도 쓴다.
+  function validId(file: File) {
+    const entry = uploaded.get(file)
+    return entry && entry.expiresAt > Date.now() ? entry.uploadId : undefined
+  }
+  const pending = files.filter((file) => !validId(file))
+  if (pending.length) await putFiles(pending, uploaded, signal)
+  return files.map((file) => {
+    const id = validId(file)
+    // 다른 파일을 전송하는 사이에 만료된 ID를 보내면 전체가 폐기된다.
+    if (!id) throw new Error('첨부 유효 시간이 지났습니다. 다시 저장해 주세요.')
+    return id
+  })
+}
+
+async function putFiles(
+  files: File[],
+  uploaded: Map<File, Uploaded>,
+  signal: AbortSignal,
+) {
   const specs = files.map(fileSpec)
   const { uploads } = await request<{
-    uploads: { uploadUrl: string; uploadId: string }[]
+    uploads: { uploadUrl: string; uploadId: string; expiresAt: string }[]
   }>(path('ARCHIVE') + '/upload-urls', {
     method: 'POST',
     body: { files: specs },
+    signal,
   })
   if (uploads.length !== files.length)
     throw new Error('파일 수를 확인해 주세요.')
   for (const [i, file] of files.entries()) {
-    const result = await fetch(storageUrl(uploads[i].uploadUrl), {
+    signal.throwIfAborted()
+    const { uploadUrl, uploadId, expiresAt } = uploads[i]
+    const result = await fetch(storageUrl(uploadUrl), {
       method: 'PUT',
+      signal,
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
       headers: { 'Content-Type': specs[i].contentType },
@@ -144,8 +173,8 @@ async function upload(files: File[]) {
     })
     if (!result.ok)
       throw new Error('첨부를 올리지 못했습니다. 다시 시도해 주세요.')
+    uploaded.set(file, { uploadId, expiresAt: Date.parse(expiresAt) })
   }
-  return uploads.map((u) => u.uploadId)
 }
 export async function download(id: number, file: Attachment) {
   const { downloadUrl } = await request<{ downloadUrl: string }>(
@@ -158,30 +187,33 @@ export async function download(id: number, file: Attachment) {
   a.download = file.fileName
   a.click()
 }
-export async function write(
+export function write(
   board: Section,
   id: number | undefined,
   post: { title: string; content: string },
   options: string[],
-  files: File[],
+  uploadIds: string[],
   attachmentIds: number[],
+  signal: AbortSignal,
 ) {
   if (board === 'FREE' && !id && options.length)
     return request(base + 'FREE/polls', {
       method: 'POST',
       body: { post, options },
+      signal,
     })
   const body =
     board === 'ARCHIVE'
       ? {
           ...post,
-          uploadIds: await upload(files),
+          uploadIds,
           ...(id ? { attachmentIds } : {}),
         }
       : post
   return request(path(board) + (id ? '/' + id : ''), {
     method: id ? 'PUT' : 'POST',
     body,
+    signal,
   })
 }
 export function reason(e: unknown) {
