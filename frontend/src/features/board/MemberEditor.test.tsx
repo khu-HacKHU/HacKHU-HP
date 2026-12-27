@@ -10,6 +10,7 @@ const failure = () => Response.json({ message: '저장 실패' }, { status: 500 
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 
@@ -39,8 +40,8 @@ function board(id: number) {
   )
 }
 
-async function openEditor(edit = false) {
-  vi.setSystemTime(start)
+async function openEditor(edit = false, skew = 0) {
+  vi.setSystemTime(start + skew)
   HTMLDialogElement.prototype.showModal ??= function () {
     this.open = true
   }
@@ -49,6 +50,18 @@ async function openEditor(edit = false) {
   }
   const issued: string[][] = []
   let nextId = 0
+  const issue = vi.fn((names: string[]) => {
+    const serverNow = Date.now() - skew
+    const uploads = names.map(() => ({
+      uploadId: 'u' + ++nextId,
+      uploadUrl: 'https://example.com/' + nextId,
+      expiresAt: new Date(serverNow + 600_000).toISOString(),
+    }))
+    return Response.json(
+      { uploads },
+      { headers: { Date: new Date(serverNow).toUTCString() } },
+    )
+  })
   const put = vi.fn(async (_file: File) => new Response())
   const save = vi.fn(async (_url: string, _method: string, _body: unknown) =>
     Response.json({ id: 1 }),
@@ -74,12 +87,7 @@ async function openEditor(edit = false) {
     if (url === archive + '/upload-urls') {
       const names = body.files.map((f: { fileName: string }) => f.fileName)
       issued.push(names)
-      const uploads = names.map(() => ({
-        uploadId: 'u' + ++nextId,
-        uploadUrl: 'https://example.com/' + nextId,
-        expiresAt: new Date(Date.now() + 600_000).toISOString(),
-      }))
-      return Response.json({ uploads })
+      return issue(names)
     }
     return save(url, init.method!, body)
   })
@@ -94,7 +102,7 @@ async function openEditor(edit = false) {
       target: { value: '본문 1' },
     })
   }
-  return { issued, put, save, ...view }
+  return { issued, issue, put, save, ...view }
 }
 
 function select(...files: File[]) {
@@ -107,6 +115,36 @@ async function finish() {
   submit()
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 }
+
+test.each([
+  [false, 600_000],
+  [true, 600_000],
+  [false, -600_000],
+  [true, -600_000],
+] as const)(
+  '수정 %s, 기기 시차 %i ms에도 만료 전에는 재사용하고 만료 시 새로 올린다',
+  async (edit, skew) => {
+    const { issued, put, save } = await openEditor(edit, skew)
+    save.mockResolvedValueOnce(failure()).mockResolvedValueOnce(failure())
+    select(pdf('가'))
+    submit()
+    expect((await screen.findByRole('alert')).textContent).toBe('저장 실패')
+    expect(put).toHaveBeenCalledOnce()
+    vi.setSystemTime(start + skew + 599_999)
+    submit()
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+    expect(issued).toHaveLength(1)
+    expect(put).toHaveBeenCalledOnce()
+    vi.setSystemTime(start + skew + 600_000)
+    await finish()
+    expect(put).toHaveBeenCalledTimes(2)
+    expect(save.mock.calls.map((call) => call[2])).toMatchObject([
+      { uploadIds: ['u1'] },
+      { uploadIds: ['u1'] },
+      { uploadIds: ['u2'] },
+    ])
+  },
+)
 
 test.each([false, true])(
   '저장만 실패하면 첨부를 한 번만 전송한다 (수정 %s)',
@@ -265,4 +303,78 @@ test('전송 중 첫 파일이 만료되면 글 저장을 멈추고 유효한 �
   await finish()
   expect(issued).toEqual([['가.pdf'], ['나.pdf'], ['가.pdf']])
   expect(save.mock.calls[1][2]).toMatchObject({ uploadIds: ['u3', 'u2'] })
+})
+
+function slot(expiresAt: string, date?: string) {
+  const uploads = [
+    { uploadUrl: 'https://example.com/old', uploadId: 'old', expiresAt },
+  ]
+  return Response.json({ uploads }, { headers: date ? { Date: date } : {} })
+}
+
+test.each([undefined, 'invalid'])(
+  '서버 Date가 %s이면 발급 요청부터 10분까지만 재사용한다',
+  async (date) => {
+    const { issue, put, save } = await openEditor(false, 600_000)
+    issue.mockReturnValueOnce(
+      slot(new Date(start + 600_000).toISOString(), date),
+    )
+    save.mockResolvedValueOnce(failure()).mockResolvedValueOnce(failure())
+    select(pdf('가'))
+    submit()
+    await screen.findByText('저장 실패')
+    submit()
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2))
+    expect(put).toHaveBeenCalledOnce()
+    vi.setSystemTime(start + 1_200_000)
+    await finish()
+    expect(put).toHaveBeenCalledTimes(2)
+    expect(save.mock.calls[2][2]).toMatchObject({ uploadIds: ['u1'] })
+  },
+)
+
+test('기기 시계가 뒤로 이동해도 서버가 알려 준 남은 시간만 재사용한다', async () => {
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0)
+  const { issue, save } = await openEditor()
+  issue.mockReturnValueOnce(
+    slot(new Date(start + 3000).toISOString(), new Date(start).toUTCString()),
+  )
+  save.mockResolvedValueOnce(failure())
+  select(pdf('가'))
+  submit()
+  await screen.findByText('저장 실패')
+  vi.setSystemTime(start - 60_000)
+  clock.mockReturnValue(3000)
+  await finish()
+  expect(save.mock.calls[1][2]).toMatchObject({ uploadIds: ['u1'] })
+})
+
+test('발급 응답이 늦어 만료되면 전송하지 않고 다시 발급한다', async () => {
+  const { issue, put, save } = await openEditor()
+  issue.mockImplementationOnce(() => {
+    vi.setSystemTime(start + 600_000)
+    return slot(
+      new Date(start + 600_000).toISOString(),
+      new Date(start).toUTCString(),
+    )
+  })
+  select(pdf('가'))
+  submit()
+  await screen.findByText(/유효 시간이 지났습니다/)
+  expect(put).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+  await finish()
+  expect(save.mock.calls[0][2]).toMatchObject({ uploadIds: ['u1'] })
+})
+
+test('만료 시각을 읽을 수 없으면 파일을 전송하지 않고 다음 저장 때 재발급한다', async () => {
+  const { issue, put, save } = await openEditor()
+  issue.mockReturnValueOnce(slot('invalid'))
+  select(pdf('가'))
+  submit()
+  await screen.findByRole('alert')
+  expect(put).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+  await finish()
+  expect(save.mock.calls[0][2]).toMatchObject({ uploadIds: ['u1'] })
 })

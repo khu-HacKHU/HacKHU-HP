@@ -144,6 +144,8 @@ export type RequestOptions = {
   body?: unknown
   /** 화면을 떠나면 보내던 요청을 끊는다. */
   signal?: AbortSignal
+  /** 기기 시계와 무관하게 유효 시간을 계산할 때 성공 응답의 Date를 읽는다. */
+  onResponseDate?: (date: string | null) => void
 }
 
 /**
@@ -227,7 +229,7 @@ export class AccountChangedError extends Error {
   }
 }
 
-function send(path: string, options: RequestOptions): Promise<Response> {
+async function send(path: string, options: RequestOptions): Promise<Response> {
   const headers = new Headers()
   const token = getSession()?.accessToken
   if (token !== undefined) {
@@ -236,13 +238,15 @@ function send(path: string, options: RequestOptions): Promise<Response> {
   if (options.body !== undefined) {
     headers.set('Content-Type', 'application/json')
   }
-  return fetch(path, {
+  const response = await fetch(path, {
     method: options.method ?? 'GET',
     credentials: 'include',
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
     signal: options.signal,
   })
+  if (response.ok) options.onResponseDate?.(response.headers.get('Date'))
+  return response
 }
 
 async function finish<T>(res: Response): Promise<T> {
