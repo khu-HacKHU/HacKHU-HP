@@ -1,5 +1,7 @@
 # 문서
 
+새 운영진은 [홈페이지 운영과 인수인계](operations.md)에서 시작한다.
+
 | 문서 | 내용 |
 |---|---|
 | [conventions/code-style.md](conventions/code-style.md) | 네이밍, 디렉터리, 포매팅 등 공통 코드 컨벤션 |
