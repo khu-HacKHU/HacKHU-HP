@@ -162,15 +162,15 @@
 li:nth-child(even) .front {
   transform: rotate(0.8deg);
 }
-.card:is(:hover, :focus-visible) {
+.card:is(:enabled:hover, :focus-visible) {
   z-index: 1;
 }
-.card:is(:hover, :focus-visible) .back {
+.card:is(:enabled:hover, :focus-visible) .back {
   transform: translate(calc(var(--side) * 8%), -8%)
     rotate(calc(var(--side) * 11deg));
   filter: brightness(1);
 }
-.grid .card:is(:hover, :focus-visible) .front {
+.grid .card:is(:enabled:hover, :focus-visible) .front {
   transform: perspective(950px) rotateX(var(--rx, 0deg))
     rotateY(var(--ry, 0deg)) translateY(-1%) scale(1.025);
 }
@@ -189,7 +189,7 @@ li:nth-child(even) .front {
   transition: transform 0.4s var(--ease-out);
   color: var(--home-accent);
 }
-.card:hover svg {
+.card:enabled:hover svg {
   transform: translate(2px, -3px);
 }
 .info {
@@ -203,7 +203,7 @@ li:nth-child(even) .front {
 .tile img {
   transition: transform 0.55s var(--ease-out);
 }
-.tile:hover img {
+.tile:enabled:hover img {
   transform: scale(1.07);
 }
 .empty {
@@ -506,9 +506,9 @@ li:nth-child(even) .front {
     transition: none !important;
     animation: none !important;
   }
-  .grid .card:is(:hover, :focus-visible) .front,
-  .grid .card:is(:hover, :focus-visible) .back,
-  .tile:hover img {
+  .grid .card:is(:enabled:hover, :focus-visible) .front,
+  .grid .card:is(:enabled:hover, :focus-visible) .back,
+  .tile:enabled:hover img {
     transform: none;
   }
 }

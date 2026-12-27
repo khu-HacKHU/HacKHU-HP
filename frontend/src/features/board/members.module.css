@@ -234,7 +234,7 @@
   .vote button[aria-pressed='true']:before {
     background: var(--board-624693);
   }
-  .vote button:hover {
+  .vote button:where(:enabled):hover {
     color: white;
   }
   .vote small {

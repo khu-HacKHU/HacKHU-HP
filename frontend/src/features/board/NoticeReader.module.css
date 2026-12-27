@@ -132,10 +132,10 @@ html:has(.reader[open]) {
   color: var(--home-accent);
   transition: transform 0.24s;
 }
-.reader nav button:hover span {
+.reader nav button:enabled:hover span {
   transform: translateX(4px);
 }
-.reader nav button:first-child:hover span {
+.reader nav button:first-child:enabled:hover span {
   transform: translateX(-4px);
 }
 .reader .close {

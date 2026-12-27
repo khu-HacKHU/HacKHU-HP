@@ -71,9 +71,7 @@ export function MemberOnly({
             먼저 로그인하세요.
           </p>
           <div className={s.actions}>
-            <Button variant="primary" to="/login">
-              로그인하기
-            </Button>
+            <Button to="/login">로그인하기</Button>
             <Button to="/signup">가입하기</Button>
           </div>
         </div>
