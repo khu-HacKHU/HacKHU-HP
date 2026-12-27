@@ -22,7 +22,7 @@ const row = {
   adminEdited: false,
   content: '기존 답글',
 }
-async function openThread() {
+async function openThread(second = false) {
   vi.mocked(fetchReplies).mockResolvedValue([row])
   const item = {
     id: 1,
@@ -48,10 +48,25 @@ async function openThread() {
     refresh: vi.fn(),
   }
   render(
-    <Community actions={actions} items={[item]} focused jump={vi.fn()}>
+    <Community
+      actions={actions}
+      items={
+        second
+          ? [item, { ...item, id: 2, title: '다른 글', replies: 0 }]
+          : [item]
+      }
+      focused
+      jump={vi.fn()}
+    >
       {null}
     </Community>,
   )
+  if (second) {
+    await waitFor(() =>
+      expect(screen.getAllByText(row.content)).toHaveLength(2),
+    )
+    return screen.getAllByLabelText<HTMLInputElement>('답글')[0]
+  }
   await screen.findByText(row.content)
   return screen.getByLabelText<HTMLInputElement>('답글')
 }
@@ -180,3 +195,40 @@ test.each(['취소', '저장', '저장 실패 후 취소'])(
     expect(draft.value).toBe('미등록 답글')
   },
 )
+
+test.each([false, true])(
+  '등록 중 같은 문구를 다시 입력하면 보존한다 (접었다 펴기 %s)',
+  async (fold) => {
+    const input = await openThread()
+    vi.mocked(reply).mockResolvedValueOnce(row)
+    fireEvent.change(input, { target: { value: '동일 문구' } })
+    fireEvent.click(screen.getByText('등록 ↑'))
+    fireEvent.change(input, { target: { value: '' } })
+    fireEvent.change(input, { target: { value: '동일 문구' } })
+    await waitFor(() =>
+      expect(screen.getByText<HTMLButtonElement>('답글 수정').disabled).toBe(
+        false,
+      ),
+    )
+    if (fold) {
+      fireEvent.click(screen.getByText('답글 1'))
+      fireEvent.click(screen.getByText('답글 1'))
+    }
+    expect(screen.getByLabelText<HTMLInputElement>('답글').value).toBe(
+      '동일 문구',
+    )
+  },
+)
+
+test('접었다 펴도 글마다 작성하던 답글이 남는다', async () => {
+  const first = await openThread(true)
+  fireEvent.change(first, { target: { value: '첫 초안' } })
+  fireEvent.click(screen.getByText('답글 1'))
+  const second = screen.getByLabelText<HTMLInputElement>('답글')
+  expect(second.value).toBe('')
+  fireEvent.change(second, { target: { value: '다른 초안' } })
+  fireEvent.click(screen.getByText('답글 1'))
+  expect(
+    screen.getAllByLabelText<HTMLInputElement>('답글').map((el) => el.value),
+  ).toEqual(['첫 초안', '다른 초안'])
+})

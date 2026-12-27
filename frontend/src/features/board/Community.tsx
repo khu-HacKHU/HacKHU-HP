@@ -14,9 +14,26 @@ import {
 import s from './members.module.css'
 
 import { Save, Manage, type Actions } from './MemberActions'
-function Thread({ item, actions }: { item: Item; actions: Actions }) {
+function useDraft() {
+  // 같은 문구를 다시 입력해도 새 초안이므로 제출 당시 객체만 비운다.
+  const [draft, set] = useState({ text: '' })
+  return {
+    text: draft.text,
+    change: (text: string) => set({ text }),
+    clearSubmitted: () =>
+      set((current) => (current === draft ? { text: '' } : current)),
+  }
+}
+function Thread({
+  item,
+  actions,
+  draft,
+}: {
+  item: Item
+  actions: Actions
+  draft: ReturnType<typeof useDraft>
+}) {
   const [rows, setRows] = useState<Reply[]>([]),
-    [draft, set] = useState(''),
     [loadError, setLoadError] = useState(''),
     [replyError, setReplyError] = useState(''),
     [editError, setEditError] = useState(''),
@@ -48,7 +65,7 @@ function Thread({ item, actions }: { item: Item; actions: Actions }) {
     }
   }, [item.id, item.replies, limit, retry])
   async function submit() {
-    if (busy || !(editing ? text : draft).trim()) return
+    if (busy || !(editing ? text : draft.text).trim()) return
     const setSubmitError = editing ? setEditError : setReplyError
     wait(true)
     try {
@@ -56,8 +73,8 @@ function Thread({ item, actions }: { item: Item; actions: Actions }) {
         await changeReply(item.id, editing.id, text)
         edit(null)
       } else {
-        await reply(item.id, draft)
-        set((current) => (current === draft ? '' : current))
+        await reply(item.id, draft.text)
+        draft.clearSubmitted()
         more(Math.max(limit, item.replies + 1))
       }
       setSubmitError('')
@@ -148,13 +165,15 @@ function Thread({ item, actions }: { item: Item; actions: Actions }) {
         }}
       >
         <input
-          value={draft}
+          value={draft.text}
           aria-label="답글"
           placeholder="답글 쓰기"
           maxLength={500}
-          onChange={(e) => set(e.target.value)}
+          onChange={(e) => draft.change(e.target.value)}
         />
-        <button disabled={!draft.trim() || busy || !!editing}>등록 ↑</button>
+        <button disabled={!draft.text.trim() || busy || !!editing}>
+          등록 ↑
+        </button>
       </form>
       {deleting && (
         <Confirm
@@ -179,6 +198,7 @@ function Post({
   actions: Actions
   focus: boolean
 }) {
+  const draft = useDraft()
   const [expanded, toggle] = useState(focus)
   const total = item.choices.reduce((a, c) => a + c.count, 0)
   const show = expanded
@@ -237,7 +257,7 @@ function Post({
         </button>
         <Manage item={item} actions={actions} />
       </div>
-      {show && <Thread item={item} actions={actions} />}
+      {show && <Thread draft={draft} item={item} actions={actions} />}
     </article>
   )
 }
