@@ -272,7 +272,7 @@
   .vote button[aria-pressed='true']:before {
     background: var(--vote-selected);
   }
-  .vote button:hover {
+  .vote button:where(:enabled):hover {
     color: white;
   }
   .vote small {

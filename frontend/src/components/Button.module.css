@@ -1,0 +1,64 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font: 500 var(--text-sm) / 1.4 var(--sans);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--hover-duration) var(--ease-out),
+    border-color var(--hover-duration) var(--ease-out),
+    background-color var(--hover-duration) var(--ease-out);
+}
+
+.default {
+  border-color: var(--line-strong);
+}
+.default:not(:disabled):hover {
+  color: var(--lilac);
+  border-color: var(--lilac);
+}
+
+.primary {
+  background: var(--lilac);
+  color: var(--on-lilac);
+}
+.primary:not(:disabled):hover {
+  background: var(--violet);
+}
+
+.danger {
+  color: var(--coral);
+  border-color: var(--coral);
+}
+.danger:not(:disabled):hover {
+  color: var(--coral);
+  background: color-mix(in srgb, var(--coral) 12%, transparent);
+}
+
+.text {
+  border: 0;
+  padding: var(--space-2);
+}
+.text[aria-current='page'],
+.text:not(:disabled):hover {
+  color: var(--home-accent);
+}
+@media (max-width: 940px) {
+  .text {
+    padding: var(--space-1);
+  }
+}
+
+/* 페이지 이동, 사진 넘기기 등 전용 버튼에도 같은 비활성 규칙을 적용한다 (6-1절). */
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

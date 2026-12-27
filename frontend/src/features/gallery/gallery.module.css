@@ -19,12 +19,11 @@
     color 0.2s,
     transform 0.24s;
 }
-:where(.tools, .viewer, .grid, .flat) button:hover,
+:where(.tools, .viewer, .grid, .flat) button:enabled:hover,
 :where(.tools, .viewer, .grid, .flat) button[aria-pressed='true'] {
   color: var(--home-accent);
 }
 :where(.tools, .viewer, .grid, .flat) button:disabled {
-  opacity: 0.42;
   cursor: default;
 }
 :where(.tools, .viewer, .grid, .flat) :focus-visible {
@@ -166,15 +165,15 @@
 li:nth-child(even) .front {
   transform: rotate(0.8deg);
 }
-.card:is(:hover, :focus-visible) {
+.card:is(:enabled:hover, :focus-visible) {
   z-index: 1;
 }
-.card:is(:hover, :focus-visible) .back {
+.card:is(:enabled:hover, :focus-visible) .back {
   transform: translate(calc(var(--side) * 8%), -8%)
     rotate(calc(var(--side) * 11deg));
   filter: brightness(1);
 }
-.grid .card:is(:hover, :focus-visible) .front {
+.grid .card:is(:enabled:hover, :focus-visible) .front {
   transform: perspective(950px) rotateX(var(--rx, 0deg))
     rotateY(var(--ry, 0deg)) translateY(-1%) scale(1.025);
 }
@@ -193,7 +192,7 @@ li:nth-child(even) .front {
   transition: transform 0.4s var(--ease-out);
   color: var(--home-accent);
 }
-.card:hover svg {
+.card:enabled:hover svg {
   transform: translate(2px, -3px);
 }
 .info {
@@ -207,7 +206,7 @@ li:nth-child(even) .front {
 .tile img {
   transition: transform 0.55s var(--ease-out);
 }
-.tile:hover img {
+.tile:enabled:hover img {
   transform: scale(1.07);
 }
 .empty {
@@ -336,11 +335,9 @@ li:nth-child(even) .front {
   width: 72px;
   aspect-ratio: 1.5;
   flex: none;
-  opacity: 0.55;
 }
-.strip [aria-pressed='true'],
-.editor .strip canvas {
-  opacity: 1;
+.strip button:enabled[aria-pressed='false'] {
+  opacity: 0.55;
 }
 .strip [aria-pressed='true'] {
   outline: 2px solid var(--home-accent);
@@ -359,12 +356,6 @@ li:nth-child(even) .front {
   overflow: hidden;
   max-width: 86vw;
   animation: appear 0.36s var(--ease-out);
-}
-.viewer .danger {
-  color: var(--coral);
-  white-space: nowrap;
-  font-size: 14px;
-  min-height: 42px;
 }
 .confirm {
   position: absolute;
@@ -518,9 +509,9 @@ li:nth-child(even) .front {
     transition: none !important;
     animation: none !important;
   }
-  .grid .card:is(:hover, :focus-visible) .front,
-  .grid .card:is(:hover, :focus-visible) .back,
-  .tile:hover img {
+  .grid .card:is(:enabled:hover, :focus-visible) .front,
+  .grid .card:is(:enabled:hover, :focus-visible) .back,
+  .tile:enabled:hover img {
     transform: none;
   }
 }

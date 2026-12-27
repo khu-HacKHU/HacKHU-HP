@@ -285,8 +285,8 @@
   font-size: 16px;
 }
 .page :global(#filters) button[aria-pressed='true'],
-.page :global(#filters) button:hover,
-.page :global(#order):hover {
+.page :global(#filters) button:enabled:hover,
+.page :global(#order):enabled:hover {
   color: var(--accent);
 }
 .page :global(#filters) strong {
@@ -417,9 +417,6 @@
   width: 32px;
   height: 36px;
 }
-.page :global(.pager) button:disabled {
-  opacity: 0.32;
-}
 .page :global(.pager) svg {
   width: 18px;
 }
@@ -510,7 +507,7 @@
   text-underline-offset: 4px;
   text-decoration-color: var(--admin-outline);
 }
-.page :global(.detailLine) :global(#issue):hover {
+.page :global(.detailLine) :global(#issue):enabled:hover {
   text-decoration-color: currentColor;
 }
 .page :global(.detailLine) svg {
@@ -964,8 +961,8 @@
 .page :global(#batch)[aria-pressed='true']:before {
   display: none;
 }
-.page :global(#batch):hover,
-.page :global(#clear):hover {
+.page :global(#batch):enabled:hover,
+.page :global(#clear):enabled:hover {
   color: white;
 }
 .page :global(#checkbar),

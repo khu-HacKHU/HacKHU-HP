@@ -122,9 +122,7 @@
   color: var(--lilac);
 }
 
-/* 비활성은 원래 모양에 투명도 40% (6-1절). */
 .pageStep:disabled {
-  opacity: 0.4;
   cursor: default;
 }
 
@@ -183,27 +181,6 @@
   white-space: pre-wrap;
   /* 제목이나 주소처럼 긴 글자가 이어져도 틀을 넘지 않게 한다. */
   overflow-wrap: break-word;
-}
-
-/* 기본 버튼 (6-1절). */
-.button {
-  display: inline-block;
-  padding: var(--space-2) var(--space-4);
-  background: transparent;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  color: var(--ink);
-  font-family: var(--sans);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-  transition: all var(--hover-duration) var(--ease-out);
-}
-
-.button:hover {
-  color: var(--lilac);
-  border-color: var(--lilac);
 }
 
 .backLink::before {

@@ -135,39 +135,8 @@
   border-color: var(--violet);
 }
 
-/* ---------------- 버튼 (6-1절) ---------------- */
-
-.button,
-.primaryButton {
-  display: inline-flex;
-  align-items: center;
-  line-height: 1.4;
-  font-family: var(--sans);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  text-decoration: none;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color var(--hover-duration) var(--ease-out);
-  background: transparent;
-  color: var(--ink);
-  border: 0;
-  padding: var(--space-2);
-  min-height: 44px;
-}
-.primaryButton,
-.button[aria-current='page'],
-.button:hover,
 .menuLink:hover {
   color: var(--home-accent);
-}
-.primaryButton:hover {
-  color: var(--lilac);
-}
-.button:disabled,
-.primaryButton:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 
 /* ---------------- 메뉴 버튼 (좁은 화면) ---------------- */
@@ -288,10 +257,6 @@
   .burgerIcon {
     font-size: var(--text-lg);
   }
-  .button,
-  .primaryButton {
-    padding: var(--space-1);
-  }
 }
 
 .menuLink {
@@ -374,7 +339,7 @@
 }
 
 @media (min-width: 941px) {
-  .inner:has(.primaryButton) {
+  .inner:has(.signup) {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
   }
@@ -401,7 +366,7 @@
   }
 }
 
-.smallLogout {
+.menu .smallLogout {
   display: none;
 }
 @media (max-width: 360px) {

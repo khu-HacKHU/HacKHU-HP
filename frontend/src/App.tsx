@@ -5,10 +5,9 @@
  * 화면은 Placeholder로 받는다. 메뉴에서 "없는 주소입니다"가 나오면 안 만든 것인지 주소가
  * 틀린 것인지 알 수 없다.
  */
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router'
 import { Header } from './components/Header'
-import styles from './components/Placeholder.module.css'
-import { MemberOnly } from './components/Placeholder'
+import { MemberOnly, PageMessage } from './components/Placeholder'
 import { PendingNotice } from './components/PendingNotice'
 import { AuthProvider } from './components/AuthProvider'
 import { RequiredChange } from './features/auth/RequiredChange'
@@ -131,21 +130,7 @@ function App() {
 }
 
 function NotFound() {
-  return <NotReady title="404" body="없는 주소입니다." />
-}
-
-function NotReady({ title, body }: { title: string; body: string }) {
-  return (
-    <section className={styles.page}>
-      <div className={styles.card}>
-        <h1 className={styles.title}>{title}</h1>
-        <p className={styles.body}>{body}</p>
-        <Link className={styles.button} to="/">
-          첫 화면으로
-        </Link>
-      </div>
-    </section>
-  )
+  return <PageMessage title="404" body="없는 주소입니다." />
 }
 
 const ProfilePage = lazy(async () => ({

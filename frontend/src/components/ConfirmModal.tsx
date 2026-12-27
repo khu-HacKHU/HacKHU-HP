@@ -9,6 +9,7 @@
  * aria-modal은 화면 읽기 프로그램에게 뒤 내용을 무시하라고 알릴 뿐 Tab 이동을 막지 않는다.
  */
 import { useEffect, useId, useRef } from 'react'
+import { Button } from './Button'
 import s from './ConfirmModal.module.css'
 
 type ConfirmModalProps = {
@@ -112,17 +113,12 @@ export function ConfirmModal({
         </h2>
         <p className={s.message}>{message}</p>
         <div className={s.actions}>
-          <button
-            className={s.button}
-            type="button"
-            ref={cancelRef}
-            onClick={onCancel}
-          >
+          <Button ref={cancelRef} onClick={onCancel}>
             {cancelLabel}
-          </button>
-          <button className={s.danger} type="button" onClick={onConfirm}>
+          </Button>
+          <Button variant="danger" onClick={onConfirm}>
             {confirmLabel}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
