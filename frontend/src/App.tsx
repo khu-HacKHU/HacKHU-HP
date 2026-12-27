@@ -17,6 +17,7 @@ import { MemberBoard } from './features/board/MemberBoard'
 import { LoginPage } from './features/auth/LoginPage'
 import { lazy, Suspense } from 'react'
 import { SignupPage } from './features/auth/SignupPage'
+import { Community } from './features/board/Community'
 import { NoticeDetailPage } from './features/board/NoticeDetailPage'
 import { useState } from 'react'
 import { NoticeListPage } from './features/board/NoticeListPage'
@@ -88,7 +89,9 @@ function App() {
                 <MemberOnly
                   title="자유게시판"
                   body="동아리원끼리 이야기하는 게시판입니다."
-                />
+                >
+                  <MemberBoard section="FREE" view={Community} />
+                </MemberOnly>
               }
             />
             <Route
