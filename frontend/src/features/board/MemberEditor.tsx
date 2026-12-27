@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ApiError } from '../../lib/api'
 import { Modal } from '../../components/Modal'
 import shell from '../../components/BoardShell.module.css'
 import {
   archiveDetail,
   fileSpec,
   reason,
+  upload,
   write,
+  type Uploaded,
   type Item,
   type Section,
   type Attachment,
@@ -44,6 +47,10 @@ export function MemberEditor({
   )
   const [error, warn] = useState('')
   const [busy, wait] = useState(false)
+  // 새 글 초안을 다시 열어도 이전 편집에서 받은 ID는 넘기지 않는다.
+  const uploaded = useRef(new Map<File, Uploaded>())
+  const saving = useRef<AbortController | null>(null)
+  useLayoutEffect(() => () => saving.current?.abort(), [])
   const label = item ? '글 수정' : archive ? '자료 올리기' : '새 글 쓰기'
   useEffect(() => {
     if (!archive || !item) return
@@ -60,24 +67,37 @@ export function MemberEditor({
     }
   }, [archive, item])
   async function save() {
-    if (!existing || busy) return
+    if (!existing || saving.current) return
     const labels = options.map((t) => t.trim())
     if (labels.some((t) => !t) || new Set(labels).size !== labels.length) {
       warn('투표 항목을 서로 다르게 입력해 주세요.')
       return
     }
+    const controller = new AbortController()
+    saving.current = controller
+    const { signal } = controller
     wait(true)
     try {
+      const uploadIds = archive
+        ? await upload(files, uploaded.current, signal)
+        : []
+      signal.throwIfAborted()
       await write(
         section,
         item?.id,
         { title: title.trim(), content },
         labels,
-        files,
+        uploadIds,
         existing.map((a) => a.id),
+        signal,
       )
-      done()
+      if (!signal.aborted) done()
     } catch (e) {
+      if (signal.aborted) return
+      // 확정이 거부되면 서버는 요청에 포함된 미확정 첨부를 모두 폐기한다.
+      if (e instanceof ApiError && e.code === 'POST_INVALID_UPLOAD')
+        uploaded.current.clear()
+      saving.current = null
       warn(reason(e))
       wait(false)
     }
@@ -124,7 +144,8 @@ export function MemberEditor({
                 disabled={busy || !existing}
                 accept=".pdf,.pptx,.xlsx,.docx"
                 onChange={(e) => {
-                  const next = [...files, ...Array.from(e.target.files ?? [])]
+                  const selected = Array.from(e.target.files ?? [])
+                  const next = [...new Set([...files, ...selected])]
                   e.target.value = ''
                   try {
                     if (next.length + (existing?.length ?? 0) > 5)
@@ -154,9 +175,10 @@ export function MemberEditor({
                 type="button"
                 key={i}
                 disabled={busy}
-                onClick={() =>
+                onClick={() => {
+                  uploaded.current.delete(f)
                   set({ ...form, files: files.filter((_, k) => k !== i) })
-                }
+                }}
               >
                 {f.name} ×
               </button>
