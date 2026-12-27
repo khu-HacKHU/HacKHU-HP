@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { Community } from './Community'
 import { changeReply, fetchReplies, reply } from './memberApi'
@@ -231,4 +231,69 @@ test('접었다 펴도 글마다 작성하던 답글이 남는다', async () => 
   expect(
     screen.getAllByLabelText<HTMLInputElement>('답글').map((el) => el.value),
   ).toEqual(['첫 초안', '다른 초안'])
+})
+
+async function startPendingReply(second = false) {
+  const input = await openThread(second)
+  let finish!: (value: typeof row) => void
+  let fail!: (error: Error) => void
+  vi.mocked(reply)
+    .mockClear()
+    .mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        finish = resolve
+        fail = reject
+      }),
+    )
+  fireEvent.change(input, { target: { value: '전송할 답글' } })
+  fireEvent.click(screen.getAllByText('등록 ↑')[0])
+  const toggle = () => fireEvent.click(screen.getByText('답글 1'))
+  toggle()
+  return { toggle, finish, fail }
+}
+
+test('답글 등록 중 접었다 펴도 해당 글에서만 중복 전송을 막는다', async () => {
+  const { toggle, finish } = await startPendingReply(true)
+  const other = screen.getByLabelText<HTMLInputElement>('답글')
+  fireEvent.change(other, { target: { value: '다른 글 초안' } })
+  expect(screen.getByText<HTMLButtonElement>('등록 ↑').disabled).toBe(false)
+  toggle()
+  const submit = screen.getAllByText<HTMLButtonElement>('등록 ↑')[0]
+  fireEvent.click(submit)
+  expect(reply).toHaveBeenCalledTimes(1)
+  expect(submit.disabled).toBe(true)
+  const input = screen.getAllByLabelText<HTMLInputElement>('답글')[0]
+  fireEvent.change(input, { target: { value: '' } })
+  fireEvent.change(input, { target: { value: '전송할 답글' } })
+  await act(async () => finish(row))
+  expect(submit.disabled).toBe(false)
+  expect(input.value).toBe('전송할 답글')
+  expect(other.value).toBe('다른 글 초안')
+})
+
+test('접힌 동안 등록에 성공하면 보낸 초안을 비운다', async () => {
+  const { toggle, finish } = await startPendingReply()
+  await act(async () => finish(row))
+  toggle()
+  await screen.findByText(row.content)
+  expect(screen.getByLabelText<HTMLInputElement>('답글').value).toBe('')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('접힌 동안 등록 실패 시 초안과 안내가 남고 재시도할 수 있다', async () => {
+  const { toggle, fail } = await startPendingReply()
+  await act(async () => fail(new Error('등록 실패')))
+  toggle()
+  await screen.findByText(row.content)
+  expect(screen.getByRole('alert').textContent).toBe('등록 실패')
+  toggle()
+  toggle()
+  const input = screen.getByLabelText<HTMLInputElement>('답글')
+  expect(input.value).toBe('전송할 답글')
+  expect(screen.getByRole('alert').textContent).toBe('등록 실패')
+  vi.mocked(reply).mockResolvedValueOnce(row)
+  fireEvent.click(screen.getByText('등록 ↑'))
+  await waitFor(() => expect(input.value).toBe(''))
+  expect(reply).toHaveBeenCalledTimes(2)
+  expect(screen.queryByRole('alert')).toBeNull()
 })

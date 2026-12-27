@@ -17,7 +17,13 @@ import { Save, Manage, type Actions } from './MemberActions'
 function useDraft() {
   // 같은 문구를 다시 입력해도 새 초안이므로 제출 당시 객체만 비운다.
   const [draft, set] = useState({ text: '' })
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
   return {
+    pending,
+    setPending,
+    error,
+    setError,
     text: draft.text,
     change: (text: string) => set({ text }),
     clearSubmitted: () =>
@@ -35,9 +41,9 @@ function Thread({
 }) {
   const [rows, setRows] = useState<Reply[]>([]),
     [loadError, setLoadError] = useState(''),
-    [replyError, setReplyError] = useState(''),
     [editError, setEditError] = useState(''),
-    [busy, wait] = useState(false)
+    [savingEdit, setSavingEdit] = useState(false)
+  const busy = draft.pending || savingEdit
   const [editing, edit] = useState<Reply | null>(null),
     [text, change] = useState(''),
     [deleting, remove] = useState<Reply | null>(null)
@@ -66,8 +72,9 @@ function Thread({
   }, [item.id, item.replies, limit, retry])
   async function submit() {
     if (busy || !(editing ? text : draft.text).trim()) return
-    const setSubmitError = editing ? setEditError : setReplyError
-    wait(true)
+    const setSubmitError = editing ? setEditError : draft.setError
+    const setPending = editing ? setSavingEdit : draft.setPending
+    setPending(true)
     try {
       if (editing) {
         await changeReply(item.id, editing.id, text)
@@ -83,7 +90,7 @@ function Thread({
     } catch (e) {
       setSubmitError(reason(e))
     } finally {
-      wait(false)
+      setPending(false)
     }
   }
   return (
@@ -157,7 +164,7 @@ function Thread({
           <button onClick={() => again((n) => n + 1)}>다시 시도</button>
         </p>
       )}
-      {replyError && <p role="alert">{replyError}</p>}
+      {draft.error && <p role="alert">{draft.error}</p>}
       <form
         onSubmit={(e) => {
           e.preventDefault()
