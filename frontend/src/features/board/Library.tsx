@@ -1,3 +1,4 @@
+import { ApiError } from '../../lib/api'
 import { useReflow } from '../../lib/useReflow'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Art, Icon } from './BoardArt'
@@ -210,7 +211,21 @@ function Reader({
                   warn('')
                   await download(item.id, f)
                 } catch (e) {
-                  warn(reason(e))
+                  if (
+                    e instanceof ApiError &&
+                    e.status === 404 &&
+                    e.code === 'POST_ATTACHMENT_NOT_FOUND'
+                  ) {
+                    set(null)
+                    page(0)
+                    again((n) => n + 1)
+                  } else if (
+                    e instanceof ApiError &&
+                    e.status === 429 &&
+                    e.retryAfterSeconds !== null
+                  ) {
+                    warn(e.retryAfterSeconds + '초 뒤에 다시 시도해 주세요.')
+                  } else warn(reason(e))
                 }
               }}
             >
@@ -321,6 +336,7 @@ export function Library({
       )}
       {current && item && (
         <Reader
+          key={item.id}
           item={item}
           origin={current.origin}
           actions={{
