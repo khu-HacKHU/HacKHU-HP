@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { AccountChangedError, ApiError } from '../../lib/api'
 import { toDateText } from '../../lib/date'
 import { Avatar, Icon } from './BoardArt'
 import { Confirm } from './MemberEditor'
@@ -17,6 +18,7 @@ import { Save, Manage, type Actions } from './MemberActions'
 function useDraft() {
   // 같은 문구를 다시 입력해도 새 초안이므로 제출 당시 객체만 비운다.
   const [draft, set] = useState({ text: '' })
+  const [uncertain, setUncertain] = useState<typeof draft>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   return {
@@ -24,10 +26,18 @@ function useDraft() {
     setPending,
     error,
     setError,
+    hasUncertainReply: !!uncertain,
+    needsCheck: uncertain === draft,
+    markUncertain: () => setUncertain(draft),
     text: draft.text,
-    change: (text: string) => set({ text }),
-    clearSubmitted: () =>
-      set((current) => (current === draft ? { text: '' } : current)),
+    change: (text: string) => {
+      setUncertain(undefined)
+      set({ text })
+    },
+    clearSubmitted: () => {
+      setUncertain(undefined)
+      set((current) => (current === draft ? { text: '' } : current))
+    },
   }
 }
 function Thread({
@@ -41,7 +51,6 @@ function Thread({
 }) {
   const draft = useDraft()
   const [rows, setRows] = useState<Reply[]>([]),
-    [loadError, setLoadError] = useState(''),
     [editError, setEditError] = useState(''),
     [savingEdit, setSavingEdit] = useState(false)
   const [editing, edit] = useState<Reply | null>(null),
@@ -50,29 +59,47 @@ function Thread({
   const busy = draft.pending || savingEdit || !!deleting
   const [limit, more] = useState(50),
     [retry, again] = useState(0)
+  // 다시 펼쳤을 때도 이번 조회가 끝나야 재등록할 수 있다.
+  const query = useMemo(
+    () => ({ show, id: item.id, replies: item.replies, limit, retry }),
+    [show, item.id, item.replies, limit, retry],
+  )
+  const [result, setResult] = useState<{
+    query: typeof query
+    error?: string
+  }>()
+  const isLoaded = result?.query === query
+  const loadError = isLoaded && result.error
   useEffect(() => {
-    if (!show) return
+    if (!query.show) return
+    const { id, limit } = query
     let live = true
     async function load() {
-      const data = await fetchReplies(item.id)
+      const data = await fetchReplies(id)
       while (data.length < limit && data.length > 0 && data.length % 50 === 0) {
-        const next = await fetchReplies(item.id, data[data.length - 1].id)
+        const next = await fetchReplies(id, data[data.length - 1].id)
         if (!next.length) break
         data.push(...next)
       }
       if (live) {
         setRows(data)
-        setLoadError('')
+        setResult({ query })
       }
     }
     load().catch((e) => {
-      if (live) setLoadError(reason(e))
+      if (live)
+        setResult({ query, error: reason(e) || '답글을 불러오지 못했습니다.' })
     })
     return () => {
       live = false
     }
-  }, [show, item.id, item.replies, limit, retry])
+  }, [query])
   if (!show) return null
+  // 피드의 답글 수는 응답이 끊기기 전 값일 수 있다.
+  const hasMore =
+    rows.length >= limit &&
+    (item.replies > rows.length ||
+      (draft.hasUncertainReply && rows.length % 50 === 0))
   async function submit() {
     if (busy || !(editing ? text : draft.text).trim()) return
     const setSubmitError = editing ? setEditError : draft.setError
@@ -94,7 +121,19 @@ function Thread({
       again((n) => n + 1)
       actions.refresh()
     } catch (e) {
-      setSubmitError(reason(e))
+      const rejected =
+        e instanceof AccountChangedError ||
+        (e instanceof ApiError &&
+          e.status >= 400 &&
+          e.status < 500 &&
+          e.status !== 408)
+      if (editing || rejected) {
+        setSubmitError(reason(e))
+      } else {
+        draft.setError('')
+        draft.markUncertain()
+        again((n) => n + 1)
+      }
     } finally {
       setPending(false)
     }
@@ -175,7 +214,7 @@ function Thread({
           {cancelEdit}
         </div>
       )}
-      {rows.length >= limit && item.replies > rows.length && (
+      {hasMore && (
         <button onClick={() => more(limit + 50)}>답글 더 보기</button>
       )}
       {loadError && (
@@ -184,11 +223,44 @@ function Thread({
           <button onClick={() => again((n) => n + 1)}>다시 시도</button>
         </p>
       )}
+      {draft.hasUncertainReply && (
+        <>
+          <p role="alert" className={s.error}>
+            앞서 보낸 답글의 등록 여부를 알 수 없습니다. 다시 등록하면 중복될 수
+            있습니다.{' '}
+            {hasMore
+              ? '답글 더 보기를 눌러 끝까지 확인해 주세요.'
+              : '답글 목록을 확인해 주세요.'}
+          </p>
+          <div className={s.manage}>
+            {!loadError && (
+              <button
+                type="button"
+                disabled={!isLoaded}
+                onClick={() => again((n) => n + 1)}
+              >
+                {isLoaded ? '답글 새로고침' : '목록 확인 중…'}
+              </button>
+            )}
+            {draft.needsCheck && (
+              <button
+                type="button"
+                disabled={
+                  busy || !!editing || !isLoaded || !!loadError || hasMore
+                }
+                onClick={() => void submit()}
+              >
+                목록 확인 후 다시 등록
+              </button>
+            )}
+          </div>
+        </>
+      )}
       {draft.error && <p role="alert">{draft.error}</p>}
       <form
         onSubmit={(e) => {
           e.preventDefault()
-          if (!editing) void submit()
+          if (!editing && !draft.needsCheck) void submit()
         }}
       >
         <input
@@ -198,7 +270,9 @@ function Thread({
           maxLength={500}
           onChange={(e) => draft.change(e.target.value)}
         />
-        <button disabled={!draft.text.trim() || busy || !!editing}>
+        <button
+          disabled={!draft.text.trim() || busy || !!editing || draft.needsCheck}
+        >
           등록 ↑
         </button>
       </form>
