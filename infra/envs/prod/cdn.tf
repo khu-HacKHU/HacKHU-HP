@@ -115,9 +115,14 @@ resource "aws_cloudfront_response_headers_policy" "security" {
   name = "hackhu-hp-security-headers"
 
   security_headers_config {
+    # override만 관리형 정책(false)과 다르게 true로 둔다. 앱은 HSTS를 보내지 않으므로(CloudFront와 EC2
+    # 사이가 HTTP라 isSecure()가 false고, ForwardedHeaderFilter를 쓰지 않는다 — ClientIpResolver.java)
+    # 지금 동작은 같고, 원본이 나중에 약한 값을 보내도 이 값이 이긴다. (Checkov CKV_AWS_259)
+    #
+    # include_subdomains와 preload는 넣지 않는다. 도메인을 붙일 때 정한다 (#170, #261).
     strict_transport_security {
       access_control_max_age_sec = 31536000
-      override                   = false
+      override                   = true
     }
 
     content_type_options {
