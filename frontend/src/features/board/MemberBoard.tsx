@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ApiError } from '../../lib/api'
 import type { AuthUser } from '../../lib/session'
 import { useAuth } from '../../lib/useAuth'
 import type { Actions } from './MemberActions'
@@ -38,8 +39,7 @@ function Board({ section, user, view: View }: Props & { user: AuthUser }) {
   const [query, search] = useState(''),
     [tab, choose] = useState('전체'),
     [page, go] = useState(0)
-  const [version, update] = useState(0),
-    [busy, wait] = useState(false),
+  const [busy, wait] = useState(false),
     [error, warn] = useState('')
   const [draft, store] = useState(blank),
     [editor, edit] = useState<api.Item | 'new' | null>(null),
@@ -47,13 +47,30 @@ function Board({ section, user, view: View }: Props & { user: AuthUser }) {
   const [focus, jump] = useState<number | null>(null)
   const [loaded, load] = useState<{
     key: string
+    version?: number
     data?: api.Page
     error?: string
   }>()
   const key = JSON.stringify([query, tab, page, focus])
   const current = loaded?.key === key ? loaded : undefined
   const data = current?.data ?? (!current && archive ? loaded?.data : undefined)
-  const refresh = () => update((n) => n + 1)
+  const [request, update] = useState({ key, generation: 0, version: 0 })
+  // 같은 조회로 돌아와도 이전 글이나 늦게 끝난 답글 요청을 이어받지 않는다.
+  if (request.key !== key) {
+    update({
+      key,
+      generation: request.generation + 1,
+      version: request.version + 1,
+    })
+    if (!archive) load(undefined)
+  }
+  const refresh = (generation?: number) =>
+    update((latest) =>
+      generation === undefined || latest.generation === generation
+        ? { ...latest, version: latest.version + 1 }
+        : latest,
+    )
+
   useEffect(() => {
     let active = true
     const timer = setTimeout(
@@ -70,10 +87,24 @@ function Board({ section, user, view: View }: Props & { user: AuthUser }) {
             const lastPage = Math.max(0, data.totalPages - 1)
             if (page > 0 && !data.content.length && page !== lastPage)
               go(lastPage)
-            else load({ key, data })
+            else load({ key, data, version: request.version })
           }
         } catch (e) {
-          if (active) load({ key, error: api.reason(e) })
+          if (!active) return
+          const transient =
+            e instanceof TypeError ||
+            e instanceof SyntaxError ||
+            (e instanceof ApiError &&
+              (e.status === 408 || e.status === 429 || e.status >= 500))
+          // 글이 사라지면 그 안에서 작성 중인 답글과 등록 안내도 사라진다.
+          load((last) => ({
+            key,
+            error: transient ? '목록을 불러오지 못했습니다.' : api.reason(e),
+            data:
+              section === 'FREE' && transient && last?.key === key
+                ? last.data
+                : undefined,
+          }))
         }
       },
       query ? 220 : 0,
@@ -82,7 +113,7 @@ function Board({ section, user, view: View }: Props & { user: AuthUser }) {
       active = false
       clearTimeout(timer)
     }
-  }, [section, page, query, tab, focus, key, version])
+  }, [section, page, query, tab, focus, key, request])
   async function mutate(operation: Promise<void>) {
     wait(true)
     warn('')
@@ -96,8 +127,9 @@ function Board({ section, user, view: View }: Props & { user: AuthUser }) {
     }
   }
   const actions: Actions = {
-    busy,
-    refresh,
+    // 수정과 토글은 현재 값으로 다음 요청을 만들므로 새 목록을 받을 때까지 막는다.
+    busy: busy || current?.version !== request.version,
+    refresh: () => refresh(request.generation),
     can: (id) => id === user.id || user.role === 'ADMIN',
     edit,
     remove,
@@ -137,7 +169,7 @@ function Board({ section, user, view: View }: Props & { user: AuthUser }) {
     </p>
   ) : current.error ? (
     <p className={s.error} role="alert">
-      {current.error} <button onClick={refresh}>다시 시도</button>
+      {current.error} <button onClick={() => refresh()}>다시 시도</button>
     </p>
   ) : !data?.content.length ? (
     <p className={s.empty}>
@@ -148,8 +180,15 @@ function Board({ section, user, view: View }: Props & { user: AuthUser }) {
           : '아직 글이 없습니다.'}
     </p>
   ) : null
+  const controls = (
+    <>
+      {archive ? filters : <div className={s.tools}>{filters}</div>}
+      {focus && <button onClick={reset}>← 전체 글로 돌아가기</button>}
+      {!archive && message}
+    </>
+  )
   return (
-    <div className={s.root}>
+    <div className={s.root} data-member-board>
       <BoardHeader
         title={archive ? '자료게시판' : '자유게시판'}
         query={query}
@@ -169,25 +208,27 @@ function Board({ section, user, view: View }: Props & { user: AuthUser }) {
           {error}
         </p>
       )}
-      <View
-        items={data?.content ?? []}
-        actions={actions}
-        focused={!!focus}
-        jump={(id) => {
-          reset()
-          jump(id)
-          window.scrollTo({
-            top: 0,
-            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
-              ? 'instant'
-              : 'smooth',
-          })
-        }}
-      >
-        {archive ? filters : <div className={s.tools}>{filters}</div>}
-        {focus && <button onClick={reset}>← 전체 글로 돌아가기</button>}
-        {!archive && message}
-      </View>
+      {!archive && !data ? (
+        controls
+      ) : (
+        <View
+          items={data?.content ?? []}
+          actions={actions}
+          focused={!!focus}
+          jump={(id) => {
+            reset()
+            jump(id)
+            window.scrollTo({
+              top: 0,
+              behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+                ? 'instant'
+                : 'smooth',
+            })
+          }}
+        >
+          {controls}
+        </View>
+      )}
       {archive && message}
       {data && data.totalPages > 1 && (
         <nav className={s.pager} aria-label="게시판 페이지">
@@ -240,6 +281,15 @@ function Board({ section, user, view: View }: Props & { user: AuthUser }) {
           close={() => remove(null)}
           remove={async () => {
             await api.removePost(section, deleting.id)
+            if (!archive) {
+              load((last) => {
+                if (last?.key !== key || !last.data) return last
+                const content = last.data.content.filter(
+                  (item) => item.id !== deleting.id,
+                )
+                return { ...last, data: { ...last.data, content } }
+              })
+            }
             jump(null)
             refresh()
           }}
