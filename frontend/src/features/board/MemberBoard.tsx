@@ -13,6 +13,7 @@ type Props = {
   section: api.Section
   view: React.ComponentType<{
     items: api.Item[]
+    hasData: boolean
     actions: Actions
     focused: boolean
     jump: (id: number) => void
@@ -180,13 +181,6 @@ function Board({ section, user, view: View }: Props & { user: AuthUser }) {
           : '아직 글이 없습니다.'}
     </p>
   ) : null
-  const controls = (
-    <>
-      {archive ? filters : <div className={s.tools}>{filters}</div>}
-      {focus && <button onClick={reset}>← 전체 글로 돌아가기</button>}
-      {!archive && message}
-    </>
-  )
   return (
     <div className={s.root} data-member-board>
       <BoardHeader
@@ -208,27 +202,26 @@ function Board({ section, user, view: View }: Props & { user: AuthUser }) {
           {error}
         </p>
       )}
-      {!archive && !data ? (
-        controls
-      ) : (
-        <View
-          items={data?.content ?? []}
-          actions={actions}
-          focused={!!focus}
-          jump={(id) => {
-            reset()
-            jump(id)
-            window.scrollTo({
-              top: 0,
-              behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
-                ? 'instant'
-                : 'smooth',
-            })
-          }}
-        >
-          {controls}
-        </View>
-      )}
+      <View
+        items={data?.content ?? []}
+        hasData={!!data}
+        actions={actions}
+        focused={!!focus}
+        jump={(id) => {
+          reset()
+          jump(id)
+          window.scrollTo({
+            top: 0,
+            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+              ? 'instant'
+              : 'smooth',
+          })
+        }}
+      >
+        {archive ? filters : <div className={s.tools}>{filters}</div>}
+        {focus && <button onClick={reset}>← 전체 글로 돌아가기</button>}
+        {!archive && message}
+      </View>
       {archive && message}
       {data && data.totalPages > 1 && (
         <nav className={s.pager} aria-label="게시판 페이지">

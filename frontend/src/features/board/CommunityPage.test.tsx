@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { ApiError } from '../../lib/api'
-import { list, reply } from './memberApi'
+import { list, recent, reply } from './memberApi'
 import { MemberBoard } from './MemberBoard'
 
 vi.mock('../../lib/useAuth', () => ({
@@ -126,5 +126,51 @@ test.each([401, 403, 404, 410])(
     await screen.findByText('다시 시도')
     expect(screen.queryByText('글 1')).toBeNull()
     expect(screen.queryAllByLabelText('답글')).toHaveLength(0)
+    expect(screen.queryByRole('complementary')).toBeNull()
   },
 )
+
+test('내 글을 불러오는 동안과 완료 후에도 같은 필터에 초점이 남는다', async () => {
+  vi.mocked(recent).mockResolvedValueOnce([
+    {
+      id: 1,
+      postId: 1,
+      name: '부원',
+      authorId: 1,
+      content: '이전 답글',
+      createdAt,
+      editedAt: null,
+      adminEdited: false,
+    },
+  ])
+  await openFeed()
+  await screen.findByText('이전 답글')
+  const mine = screen.getByText('내 글')
+  mine.focus()
+  fireEvent.click(mine)
+  expect(document.activeElement).toBe(mine)
+  expect(screen.queryByRole('article')).toBeNull()
+  expect(screen.queryByRole('complementary')).toBeNull()
+  await screen.findByText('아직 글이 없습니다.')
+  expect(document.activeElement).toBe(mine)
+  expect(screen.queryByText('이전 답글')).toBeNull()
+})
+
+test('탭 조회 실패와 재시도 이후에도 사용자가 옮긴 초점을 유지한다', async () => {
+  await openFeed()
+  vi.mocked(list)
+    .mockRejectedValueOnce(new TypeError())
+    .mockResolvedValueOnce(page)
+  const mine = screen.getByText('내 글')
+  mine.focus()
+  fireEvent.click(mine)
+  const retry = await screen.findByText('다시 시도')
+  expect(document.activeElement).toBe(mine)
+  expect(screen.queryByRole('complementary')).toBeNull()
+  fireEvent.click(retry)
+  const saved = screen.getByText('저장한 글')
+  saved.focus()
+  await screen.findAllByText('답글 0')
+  expect(document.activeElement).toBe(saved)
+  expect(screen.getByText('내 글')).toBe(mine)
+})
