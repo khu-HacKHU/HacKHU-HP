@@ -81,8 +81,76 @@ data "aws_cloudfront_origin_request_policy" "all_viewer" {
   name = "Managed-AllViewer"
 }
 
-data "aws_cloudfront_response_headers_policy" "security" {
-  name = "Managed-SecurityHeadersPolicy"
+# 빌드 결과물(frontend/dist)을 보고 정했다. 세 경로가 같은 배포에 묶여 있어 대부분 'self'다. (1-1)
+#
+#   script-src  index.html에 인라인 <script>가 없다. 번들 하나를 src로 부른다
+#   style-src   CSS Modules가 외부 <link>로 나온다. 앱이 <style>을 그리지 않고 인라인 style 속성도
+#               HTML에 남지 않는다. React의 style={{...}}는 CSSOM으로 넣어 CSP가 막지 않으므로
+#               'unsafe-inline' 없이 시작한다. 정말 필요하면 Report-Only 보고에 찍힌다
+#   img-src     Vite가 4KB 미만 SVG를 data URI로 인라인한다(assetsInlineLimit 기본값). 번들에 다섯 개
+#               있고 <img src>로 쓰므로 data:가 있어야 한다
+#   font-src    글꼴은 번들에 들어 있다. 외부 CDN을 거치지 않는다 (frontend/index.html)
+#   connect-src 밖으로 나가는 것은 사진과 첨부의 presigned PUT 하나뿐이다. prod는 가상 호스트 방식이라
+#               버킷 주소가 bucket_regional_domain_name과 같다 (StorageConfig.java)
+locals {
+  csp = join("; ", [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self' https://${aws_s3_bucket.uploads.bucket_regional_domain_name}",
+    "frame-ancestors 'self'",
+    "form-action 'self'",
+    "base-uri 'none'",
+    "object-src 'none'",
+  ])
+}
+
+# Managed-SecurityHeadersPolicy는 CSP를 넣지 않아 커스텀 정책으로 바꾼다 (#247). 한 동작에 응답 헤더
+# 정책은 하나뿐이라, 관리형 정책이 주던 다섯 헤더를 같은 값으로 그대로 옮기고 CSP만 더한다. 값은 AWS 문서의
+# SecurityHeadersPolicy 설정표를 그대로 따랐다. X-Frame-Options는 DENY가 아니라 SAMEORIGIN이다.
+# https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-response-headers-policies.html
+resource "aws_cloudfront_response_headers_policy" "security" {
+  name = "hackhu-hp-security-headers"
+
+  security_headers_config {
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      override                   = false
+    }
+
+    content_type_options {
+      override = true
+    }
+
+    frame_options {
+      frame_option = "SAMEORIGIN"
+      override     = false
+    }
+
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = false
+    }
+
+    xss_protection {
+      protection = true
+      mode_block = true
+      override   = false
+    }
+  }
+
+  # CloudFront에 Report-Only 전용 칸이 없어 커스텀 헤더로 낸다. 보고를 받을 주소를 두지 않으므로 위반은
+  # 브라우저 콘솔에만 남는다. 강제 모드로 바꿀 때는 이 블록을 지우고 security_headers_config 안에
+  # content_security_policy를 넣는다.
+  custom_headers_config {
+    items {
+      header   = "Content-Security-Policy-Report-Only"
+      value    = local.csp
+      override = true
+    }
+  }
 }
 
 # 확장자 없는 경로는 화면 주소라 index.html을 준다. 오류 응답 바꾸기는 배포 전체에 걸려 쓰지 않는다. (DEPLOYMENT.md 1-2)
@@ -137,7 +205,7 @@ resource "aws_cloudfront_distribution" "main" {
     cached_methods             = ["GET", "HEAD"]
     compress                   = true
     cache_policy_id            = data.aws_cloudfront_cache_policy.optimized.id
-    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id
 
     function_association {
       event_type   = "viewer-request"
@@ -155,7 +223,7 @@ resource "aws_cloudfront_distribution" "main" {
     compress                   = true
     cache_policy_id            = data.aws_cloudfront_cache_policy.disabled.id
     origin_request_policy_id   = data.aws_cloudfront_origin_request_policy.all_viewer.id
-    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id
   }
 
   # 앱이 만드는 객체 키가 gallery/{uuid} 형식이라 경로를 그대로 버킷 키로 넘긴다. 첨부(attachment/)는 열리지 않는다.
@@ -167,7 +235,7 @@ resource "aws_cloudfront_distribution" "main" {
     cached_methods             = ["GET", "HEAD"]
     compress                   = false
     cache_policy_id            = aws_cloudfront_cache_policy.gallery.id
-    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security.id
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security.id
     trusted_key_groups         = [aws_cloudfront_key_group.gallery.id]
   }
 
