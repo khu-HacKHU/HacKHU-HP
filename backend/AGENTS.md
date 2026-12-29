@@ -4,7 +4,7 @@
 
 ## 스택
 
-Spring Boot 4.1 / Java 21 / Gradle Kotlin DSL / PostgreSQL 17 / Flyway / Spring Data JPA / springdoc-openapi
+Spring Boot 4 / Java 21 / Gradle Kotlin DSL / PostgreSQL 17 / Flyway / Spring Data JPA / springdoc-openapi
 
 ## 패키지 구조
 

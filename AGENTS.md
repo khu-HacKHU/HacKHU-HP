@@ -10,7 +10,7 @@ AI 코딩 도구(Codex, Claude Code, Cursor 등)가 공통으로 읽는 작업 �
 
 ```
 frontend/   웹 프론트엔드 — React 19 / TypeScript / Vite
-backend/    API 서버 — Spring Boot 4.1 / Java 21 / PostgreSQL 17
+backend/    API 서버 — Spring Boot 4 / Java 21 / PostgreSQL 17
 infra/      Terraform (AWS). 콘솔 직접 수정 금지, 이 디렉터리 PR로만 변경
 docs/       컨벤션, API 규약, 보안 문서
 practice/   Juice Shop 등 보안 도구 실습 환경. 본 서비스 코드가 아니다

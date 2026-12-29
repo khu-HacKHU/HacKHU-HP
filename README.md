@@ -7,7 +7,7 @@ HacKHU 동아리 홈페이지. 기능을 개발하면서 보안 도구를 스프
 | 디렉터리 | 내용 | 상태 |
 |---|---|---|
 | [`frontend/`](frontend/) | 웹 프론트엔드 | React 19 / TypeScript / Vite |
-| [`backend/`](backend/) | API 서버 | Spring Boot 4.1 / Java 21 / PostgreSQL 17 |
+| [`backend/`](backend/) | API 서버 | Spring Boot 4 / Java 21 / PostgreSQL 17 |
 | [`infra/`](infra/) | Terraform (AWS) | S3부터 작성 |
 | [`docs/`](docs/) | 컨벤션, API 규약, 보안 문서 | |
 | [`practice/`](practice/) | Juice Shop 보안 도구 실습 환경 | S1 실습용 |
