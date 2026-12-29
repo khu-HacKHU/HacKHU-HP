@@ -26,8 +26,16 @@ cat >bin/gh <<'SH'
 #!/bin/bash
 case "$1" in
   run)
-    [[ $* == *deploy.yml* ]] && result=${push:-success}
-    printf '[{"headSha":"%s","status":"completed","conclusion":"%s"}]' "${apply:-current}" "${result:-success}" ;;
+    if [[ $* == *deploy.yml* ]]; then
+      [[ $* == *'--event push'* ]] || exit 1
+      case ${push_status:-} in error) exit 1 ;; missing) echo '[]'; exit 0 ;; esac
+      sha=${push_sha:-$GITHUB_SHA}
+      result=${push:-success}
+      status=${push_status:-completed}
+    else
+      sha=${apply:-$GITHUB_SHA}
+    fi
+    printf '[{"headSha":"%s","status":"%s","conclusion":"%s"}]' "$sha" "${status:-completed}" "${result:-success}" ;;
   api)
     case "$2" in
       repos/test/test/collaborators/operator/permission)
@@ -136,6 +144,20 @@ for trigger in push workflow_dispatch; do
   GITHUB_EVENT_NAME=$trigger action=deploy-apex reject check keep
   for mode in apex cloudfront bootstrap; do GITHUB_EVENT_NAME=$trigger reject check "$mode"; done
 done
+# 수동 keep이 대기 중인 push보다 먼저 서버의 실행 번호를 올리면 push를 재시도할 수 없다.
+for state in pending queued waiting in_progress missing error; do
+  push_status=$state GITHUB_EVENT_NAME=workflow_dispatch reject check keep
+  push_status=$state reject check apex
+done
+GITHUB_EVENT_NAME=workflow_dispatch push_sha=stale reject check keep
+push_sha=stale reject check apex
+for outcome in failure cancelled; do
+  [[ $(GITHUB_EVENT_NAME=workflow_dispatch push=$outcome check keep) == "$old" ]]
+  push=$outcome reject check apex
+done
+[[ $(GITHUB_EVENT_NAME=push push_status=error check keep) == "$old" ]]
+[[ $(push_status=error check cloudfront) == "$old" ]]
+[[ $(push_status=error check bootstrap) == "$old" ]]
 GITHUB_EVENT_NAME=pull_request reject check keep
 GITHUB_REF=refs/heads/other reject check apex
 for mode in apex cloudfront bootstrap; do
@@ -235,6 +257,9 @@ for code in 200 302 503; do
   verify third "$new"
 done
 recovering=yes fail=pull deploy broken cloudfront 16
+verify third "$old"
+# 복귀보다 먼저 요청한 전환이 늦게 도착하면 이미지가 같아도 주소를 바꾸지 않는다.
+reject deploy third apex 15
 verify third "$old"
 reject deploy broken keep 15
 deploy fourth keep 17

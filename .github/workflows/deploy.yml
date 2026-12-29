@@ -16,9 +16,10 @@ on:
 permissions:
   contents: read
 
-# 서버가 직전 이미지를 기록해 되돌리므로 배포가 겹치면 안 된다. 도는 중인 배포는 끊지 않는다.
+# 수동 요청이 대기 중인 push를 취소하지 않도록 대기열을 나눈다.
+# 각 실행은 한 번에 한 잡만 deploy 그룹에 보내므로 실행 1건과 대기 1건을 넘지 않는다.
 concurrency:
-  group: deploy
+  group: deploy-${{ github.event_name == 'push' && 'push' || 'manual' }}
   cancel-in-progress: false
 
 env:
@@ -27,6 +28,7 @@ env:
 jobs:
   backend:
     if: github.ref == 'refs/heads/develop'
+    concurrency: deploy
     # 서버가 ARM이다. 공개 레포라 arm 러너를 무료로 쓰고, QEMU로 Gradle을 돌리는 것보다 빠르다.
     runs-on: ubuntu-24.04-arm
     outputs:
@@ -135,6 +137,7 @@ jobs:
   frontend:
     needs: backend
     if: needs.backend.outputs.mode != '' && needs.backend.outputs.mode != 'cloudfront'
+    concurrency: deploy
     runs-on: ubuntu-latest
     permissions:
       contents: read

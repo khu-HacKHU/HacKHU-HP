@@ -8,6 +8,13 @@ apex=https://khuhackhu.kr
 expected=$(bash "$(dirname "$0")/deploy-mode.sh")
 [[ $mode == "$expected" ]] || exit 1
 
+# 수동 keep이 먼저 서버의 실행 번호를 올리면 대기 중인 push가 거부된다.
+# 실패나 취소로 종료된 push 뒤에는 서비스 복구를 허용한다.
+if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+  gh run list --workflow deploy.yml --event push --branch develop --limit 1 --json headSha,status |
+    jq -e --arg sha "$GITHUB_SHA" '.[0] | .headSha == $sha and .status == "completed"' >/dev/null
+fi
+
 distribution=$(aws cloudfront list-distributions --output json | jq -ec '
   [.DistributionList.Items[] | select(.Comment == "hackhu-hp")]
   | select(length == 1) | .[0] | select(.Enabled == true)')
