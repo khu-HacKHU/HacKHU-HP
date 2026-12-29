@@ -10,13 +10,16 @@ on:
   push:
     branches: [develop]
   workflow_dispatch:
+  repository_dispatch:
+    types: [deploy-apex, deploy-cloudfront, deploy-bootstrap]
 
 permissions:
   contents: read
 
-# 서버가 직전 이미지를 기록해 되돌리므로 배포가 겹치면 안 된다. 도는 중인 배포는 끊지 않는다.
+# 수동 요청이 대기 중인 push를 취소하지 않도록 대기열을 나눈다.
+# 각 실행은 한 번에 한 잡만 deploy 그룹에 보내므로 실행 1건과 대기 1건을 넘지 않는다.
 concurrency:
-  group: deploy
+  group: deploy-${{ github.event_name == 'push' && 'push' || 'manual' }}
   cancel-in-progress: false
 
 env:
@@ -25,19 +28,31 @@ env:
 jobs:
   backend:
     if: github.ref == 'refs/heads/develop'
+    concurrency: deploy
     # 서버가 ARM이다. 공개 레포라 arm 러너를 무료로 쓰고, QEMU로 Gradle을 돌리는 것보다 빠르다.
     runs-on: ubuntu-24.04-arm
+    outputs:
+      mode: ${{ steps.target.outputs.mode }}
     permissions:
       contents: read
       id-token: write
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 배포 방식과 요청자 확인
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mode=$(bash infra/deploy/deploy-mode.sh)
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_TERRAFORM_APPLY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
           mask-aws-account-id: true
       - name: 이미지 빌드, 푸시
+        if: steps.target.outputs.mode != 'cloudfront'
         run: |
           account=$(aws sts get-caller-identity --query Account --output text)
           image="$account.dkr.ecr.$AWS_REGION.amazonaws.com/hackhu-hp-backend:$GITHUB_SHA"
@@ -52,6 +67,9 @@ jobs:
           echo "ACCOUNT=$account" >> "$GITHUB_ENV"
           echo "IMAGE=$image" >> "$GITHUB_ENV"
       - name: 서버 반영
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ORIGIN_MODE: ${{ steps.target.outputs.mode }}
         run: |
           lookup() {
             local v
@@ -69,24 +87,38 @@ jobs:
             echo "::error::실행 중인 hackhu-hp-app 인스턴스가 1대가 아닙니다."
             exit 1
           fi
-          domain=$(lookup cloudfront list-distributions \
-            --query "DistributionList.Items[?Comment=='hackhu-hp'] | [0].DomainName")
-          key_id=$(lookup cloudfront list-public-keys \
-            --query "PublicKeyList.Items[?Name=='hackhu-hp-gallery'] | [0].Id")
+          if [[ $ORIGIN_MODE == cloudfront ]]; then
+            # 서버의 마지막 정상 설정을 쓴다. 실패한 버전의 이미지나 Compose 파일을 다시 보내지 않는다.
+            ACCOUNT=$(lookup sts get-caller-identity --query Account)
+            IMAGE=previous
+            key_id=previous
+            files=(deploy.sh)
+          else
+            key_id=$(lookup cloudfront list-public-keys \
+              --query "PublicKeyList.Items[?Name=='hackhu-hp-gallery'] | [0].Id")
+            files=(compose.yaml deploy.sh)
+          fi
+          origin=$(bash infra/deploy/check-origin.sh "$ORIGIN_MODE" "hackhu-hp-uploads-$ACCOUNT") || {
+            echo "::error::주소 전환 조건 또는 최신 develop을 확인하지 못했습니다. infra/DOMAIN.md를 확인하세요."
+            exit 1
+          }
 
           # 인스턴스에 레포가 없어서 서버 쪽 파일을 명령에 실어 보낸다. 명령 내용은 plan 역할로도 읽히니 비밀값을 넣지 않는다.
-          payload=$(tar -czf - -C infra/deploy compose.yaml deploy.sh | base64 -w0)
-          jq -n --arg p "$payload" \
-            --arg run "bash deploy.sh $IMAGE https://$domain $key_id hackhu-hp-uploads-$ACCOUNT" \
+          payload=$(tar -czf - -C infra/deploy "${files[@]}" | base64 -w0)
+          # 늦게 도착한 명령은 배포 파일을 풀기 전에 막는다.
+          jq -n --arg p "$payload" --arg n "$GITHUB_RUN_NUMBER" \
+            --arg run "bash deploy.sh $IMAGE $origin $key_id hackhu-hp-uploads-$ACCOUNT $ORIGIN_MODE $GITHUB_RUN_NUMBER" \
             '{commands: ["set -e", "mkdir -p -m 700 /opt/hackhu-hp", "cd /opt/hackhu-hp",
+                         "exec 9>.deploy.lock", "flock -n 9",
+                         "if test -f .deploy-run; then test \($n) -ge \"$(cat .deploy-run)\"; fi",
                          "echo \($p) | base64 -d | tar -xzf - --no-same-owner", $run],
               executionTimeout: ["1200"]}' > params.json
 
-          cid=$(aws ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript \
+          cid=$(aws ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript --timeout-seconds 60 \
             --comment "deploy ${GITHUB_SHA::7}" --parameters file://params.json \
             --query Command.CommandId --output text)
           status=Pending
-          for _ in $(seq 120); do
+          for _ in $(seq 130); do
             sleep 10
             status=$(aws ssm get-command-invocation --command-id "$cid" --instance-id "$instance" \
               --query Status --output text 2>/dev/null || echo Pending)
@@ -104,11 +136,17 @@ jobs:
   # 새 API를 쓰는 화면이 먼저 나가지 않게 백엔드가 성공한 뒤에 올린다.
   frontend:
     needs: backend
+    if: needs.backend.outputs.mode != '' && needs.backend.outputs.mode != 'cloudfront'
+    concurrency: deploy
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
+      # 실패한 화면 작업만 재실행하면 backend의 요청자 검사를 거치지 않는다.
+      - name: 주소 전환과 첫 설치는 새 요청만 허용
+        if: github.event_name == 'repository_dispatch'
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -126,16 +164,16 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           mask-aws-account-id: true
       - name: 올리기, 캐시 무효화
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha) == "$GITHUB_SHA" ]] || exit 1
           account=$(aws sts get-caller-identity --query Account --output text)
           bucket="hackhu-hp-frontend-$account"
+          dist_id=$(aws cloudfront list-distributions --output json | jq -er '
+            [.DistributionList.Items[] | select(.Comment == "hackhu-hp")]
+            | select(length == 1) | .[0].Id | select(length > 0)')
           # 새 파일을 먼저 올리고 index.html을 마지막에 바꾼다. 브라우저가 옛 index.html을 붙잡지 않게 캐시하지 않는다.
           aws s3 sync frontend/dist "s3://$bucket" --delete --exclude index.html
           aws s3 cp frontend/dist/index.html "s3://$bucket/index.html" --cache-control no-cache
-          dist_id=$(aws cloudfront list-distributions \
-            --query "DistributionList.Items[?Comment=='hackhu-hp'] | [0].Id" --output text)
-          if [ -z "$dist_id" ] || [ "$dist_id" = None ]; then
-            echo "::error::CloudFront 배포를 찾지 못했습니다."
-            exit 1
-          fi
           aws cloudfront create-invalidation --distribution-id "$dist_id" --paths '/*' >/dev/null
