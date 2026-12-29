@@ -10,13 +10,8 @@ on:
   push:
     branches: [develop]
   workflow_dispatch:
-    inputs:
-      origin:
-        description: '주소 전환 전 infra/DOMAIN.md의 점검을 마친다'
-        type: choice
-        options: [keep, apex, cloudfront, bootstrap]
-        default: keep
-        required: true
+  repository_dispatch:
+    types: [deploy-apex, deploy-cloudfront, deploy-bootstrap]
 
 permissions:
   contents: read
@@ -34,19 +29,28 @@ jobs:
     if: github.ref == 'refs/heads/develop'
     # 서버가 ARM이다. 공개 레포라 arm 러너를 무료로 쓰고, QEMU로 Gradle을 돌리는 것보다 빠르다.
     runs-on: ubuntu-24.04-arm
+    outputs:
+      mode: ${{ steps.target.outputs.mode }}
     permissions:
       contents: read
       id-token: write
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: 배포 방식과 요청자 확인
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mode=$(bash infra/deploy/deploy-mode.sh)
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_TERRAFORM_APPLY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
           mask-aws-account-id: true
       - name: 이미지 빌드, 푸시
-        if: inputs.origin != 'cloudfront'
+        if: steps.target.outputs.mode != 'cloudfront'
         run: |
           account=$(aws sts get-caller-identity --query Account --output text)
           image="$account.dkr.ecr.$AWS_REGION.amazonaws.com/hackhu-hp-backend:$GITHUB_SHA"
@@ -63,7 +67,7 @@ jobs:
       - name: 서버 반영
         env:
           GH_TOKEN: ${{ github.token }}
-          ORIGIN_MODE: ${{ inputs.origin || 'keep' }}
+          ORIGIN_MODE: ${{ steps.target.outputs.mode }}
         run: |
           lookup() {
             local v
@@ -130,12 +134,16 @@ jobs:
   # 새 API를 쓰는 화면이 먼저 나가지 않게 백엔드가 성공한 뒤에 올린다.
   frontend:
     needs: backend
-    if: inputs.origin != 'cloudfront'
+    if: needs.backend.outputs.mode != '' && needs.backend.outputs.mode != 'cloudfront'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
+      # 실패한 화면 작업만 재실행하면 backend의 요청자 검사를 거치지 않는다.
+      - name: 주소 전환과 첫 설치는 새 요청만 허용
+        if: github.event_name == 'repository_dispatch'
+        run: test "$GITHUB_RUN_ATTEMPT" = 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

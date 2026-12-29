@@ -1,15 +1,12 @@
 #!/usr/bin/env bash
-# 러너에서 실행한다. 자동 배포는 마지막 주소를 유지하고 전환은 수동 Deploy에서만 허용한다.
+# 러너에서 실행한다. 이미지 준비 중 권한이 바뀌거나 다른 방식으로 전달되면 서버 반영을 막는다.
 set -euo pipefail
 mode=${1:?}
 bucket=${2:?}
 apex=https://khuhackhu.kr
 
-case "$mode" in
-  keep) ;;
-  apex|cloudfront|bootstrap) [[ $GITHUB_EVENT_NAME == workflow_dispatch ]] || exit 1 ;;
-  *) exit 1 ;;
-esac
+expected=$(bash "$(dirname "$0")/deploy-mode.sh")
+[[ $mode == "$expected" ]] || exit 1
 
 distribution=$(aws cloudfront list-distributions --output json | jq -ec '
   [.DistributionList.Items[] | select(.Comment == "hackhu-hp")]

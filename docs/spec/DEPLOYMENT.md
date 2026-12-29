@@ -78,7 +78,7 @@ CloudFront는 경로별로 허용할 요청 방식을 따로 정하고 **기본�
 - **승격 전에는 모든 주소에서 전체 수집을 거부한다.** CloudFront 함수가 `/robots.txt`에 먼저 200과 `text/plain`을 반환한다. GET 본문은 `User-agent: *`와 `Disallow: /` 두 줄이다. 두 별칭과 함수가 전파된 뒤 A 레코드를 등록하고 앱 주소 복귀 때도 이 응답을 유지한다. 수집 거부는 접근이나 검색 결과 노출을 차단하지 않는다. S5 공격 실습이 끝나고 DB를 비운 뒤 승격 절차에서 해제한다. (#129)
 - 그 밖의 `www` GET과 HEAD는 301로 apex에 보낸다. 본문이 사라질 수 있는 쓰기 요청은 전달하지 않는다. API와 사진 요청은 활성 주소로 직접 보낸다.
 
-**주소를 전환하거나 복귀하면 활성 주소에서 다시 로그인하도록 안내한다.** `Domain`이 없는 refresh 쿠키는 다른 호스트로 이전되지 않는다. 주소를 바꿔도 이전 호스트의 쿠키와 세션이 별도로 남을 수 있다. ([auth/backend/5-1-QUALITY-SECURITY.md](auth/backend/5-1-QUALITY-SECURITY.md) 5-1-5)
+**공용 기기에서는 전환이나 복귀 전에 현재 주소에서 로그아웃이 성공했는지 확인하고, 전환 후에는 활성 주소에서 다시 로그인하도록 안내한다.** `Domain`이 없는 refresh 쿠키는 다른 호스트로 이전되지 않는다. 주소를 바꿔도 이전 호스트의 쿠키와 세션이 별도로 남을 수 있다. ([auth/backend/5-1-QUALITY-SECURITY.md](auth/backend/5-1-QUALITY-SECURITY.md) 5-1-5)
 
 브라우저에서 화면과 API는 같은 출처다. CloudFront에서 앱으로 가는 구간은 HTTP이므로 Spring은 HTTPS `Origin`이 있는 가입 등도 CORS로 검사할 수 있다. 로그인, refresh, 로그아웃은 `Origin`이 없을 때도 거부한다. 두 검사는 `FRONTEND_ORIGIN` 하나를 공유한다. 전환 중 S3의 사진과 첨부 업로드 PUT에만 기존 주소와 새 주소를 함께 허용한다. ([인증 보안 명세](auth/backend/5-1-QUALITY-SECURITY.md))
 
@@ -222,7 +222,7 @@ RDS를 쓰지 않게 되어 **스냅샷과 백업을 직접 챙겨야 한다.** 
 3. 스크립트가 ECR에서 새 이미지를 받아 앱 컨테이너만 다시 올린다. DB 컨테이너는 건드리지 않는다.
 4. `/actuator/health` 응답이 200이고 JSON 최상위 `status`가 `UP`인지 검사한다. 가입 사전 요청도 200으로 선택한 Origin, 자격 증명, POST, Content-Type과 Authorization을 허용해야 이미지와 주소를 함께 기록한다. 통과하지 못하면 6절대로 되돌린다.
 
-새 서버의 첫 설치는 [운영 절차](../../infra/DOMAIN.md)에 따라 `bootstrap`으로 시작한다. `cloudfront` 복귀는 SSM으로 서버에 남은 직전 정상 이미지의 주소만 바꾼 뒤 4단계를 검사한다. 빌드, 이미지 갱신과 화면 배포를 건너뛴다.
+자동 배포와 입력 없는 수동 Deploy는 마지막 정상 주소를 유지한다. 주소 전환, 복귀와 빈 서버의 첫 설치는 [운영 절차](../../infra/DOMAIN.md)에 따라 저장소 관리자 본인이 각각 새 `repository_dispatch` 요청으로 실행한다. 복귀는 SSM으로 서버에 남은 직전 정상 이미지의 주소만 바꾼 뒤 4단계를 검사한다. 빌드, 이미지 갱신과 화면 배포를 건너뛴다.
 
 Actions가 쓰는 자격 증명은 OIDC로 받은 배포 역할이다. 액세스 키를 만들지 않는다. 인스턴스가 받는 권한은 `/hackhu-hp/app/` 경로의 역할이고 권한 경계가 걸려 있다. ([infra/bootstrap/README.md](../../infra/bootstrap/README.md))
 
@@ -284,7 +284,7 @@ PM이 추정한 후보 셋 가운데 상한에 들어오는 것은 마지막 하
 | `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_PASSWORD` | **시크릿** | Secrets Manager. 처음 관리자의 이메일, 이름, 초기 비밀번호. 빈 DB에 처음 배포할 때만 넘기고, 관리자를 만든 뒤 값을 비움 (아래, #23) |
 | `GALLERY_CDN_BASE_URL`, `GALLERY_CDN_KEY_PAIR_ID` | 설정 | 각각 `FRONTEND_ORIGIN`과 같은 주소, 기존 CloudFront 공개 키 ID |
 | `S3_BUCKET`, `AWS_REGION` | 설정 | Terraform 출력 |
-| `FRONTEND_ORIGIN` | 설정 | 자동 배포는 직전 성공 주소를 유지함. 수동 Deploy에서만 검증 후 기본 주소와 apex 사이를 전환함 (1-3) |
+| `FRONTEND_ORIGIN` | 설정 | 일반 배포는 직전 성공 주소를 유지함. 검증된 관리자 요청으로만 기본 주소와 apex 사이를 전환함 (1-3, 3-5) |
 | `TRUSTED_PROXY_CIDRS` | 설정 | **`0.0.0.0/0`.** VPC origin이라 8080에 닿는 것이 우리 CloudFront뿐이다. 아래 4-2 |
 | `TRUSTED_PROXY_HOPS` | 설정 | **`1`.** 아래 4-2 |
 
@@ -403,7 +403,7 @@ PR에서 `terraform fmt -check`와 `validate`는 이미 CI가 돌린다. Checkov
 
 | 대상 | 방법 |
 |---|---|
-| 백엔드 | 앱 시작이나 상태 확인 실패 시 직전 정상 이미지와 주소를 함께 복원함 (3-5). 전환 성공 후 주소만 복귀하려면 수동 Deploy에서 `cloudfront`를 선택함 |
+| 백엔드 | 앱 시작이나 상태 확인 실패 시 직전 정상 이미지와 주소를 함께 복원함 (3-5). 전환 성공 후 주소만 복귀하려면 `deploy-cloudfront`를 새로 요청함 |
 | 프론트엔드 | 이전 빌드를 S3에 다시 올리고 CloudFront 캐시를 무효화함 |
 | Terraform | 되돌리는 PR을 올려 `apply`함 |
 | **DB 마이그레이션** | **되돌리지 않음.** 아래 6-1 |

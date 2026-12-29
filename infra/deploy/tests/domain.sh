@@ -4,11 +4,13 @@ set -euo pipefail
 dir=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cp "$dir"/{deploy.sh,check-origin.sh,compose.yaml} "$work"
+cp "$dir"/{deploy.sh,deploy-mode.sh,check-origin.sh,compose.yaml} "$work"
 cd "$work"
 mkdir bin
 export PATH="$work/bin:/usr/bin:/bin"
-export GITHUB_EVENT_NAME=workflow_dispatch GITHUB_SHA=current GITHUB_REPOSITORY=test/test
+export GITHUB_EVENT_NAME=repository_dispatch GITHUB_SHA=current GITHUB_REPOSITORY=test/test
+export GITHUB_REF=refs/heads/develop GITHUB_EVENT_PATH="$work/event.json" GITHUB_RUN_ATTEMPT=1
+export GITHUB_ACTOR=operator GITHUB_ACTOR_ID=7 GITHUB_TRIGGERING_ACTOR=operator
 export old=https://test.cloudfront.net new=https://khuhackhu.kr
 
 cat >bin/aws <<'SH'
@@ -26,7 +28,15 @@ case "$1" in
   run)
     [[ $* == *deploy.yml* ]] && result=${push:-success}
     printf '[{"headSha":"%s","status":"completed","conclusion":"%s"}]' "${apply:-current}" "${result:-success}" ;;
-  api) echo "${head:-current}" ;;
+  api)
+    case "$2" in
+      repos/test/test/collaborators/operator/permission)
+        [[ ${permission:-} != error ]] || exit 1
+        printf '{"permission":"%s","user":{"type":"%s","login":"%s","id":%s}}' \
+          "${permission-admin}" "${user_type-User}" "${user_login-operator}" "${user_id-7}" ;;
+      repos/test/test/git/ref/heads/develop) echo "${head:-current}" ;;
+      *) exit 1 ;;
+    esac ;;
   *) exit 1 ;;
 esac
 SH
@@ -110,17 +120,47 @@ export distributions='{"Comment":"hackhu-hp","DomainName":"test.cloudfront.net",
   "Aliases":{"Items":["www.khuhackhu.kr","khuhackhu.kr"]},
   "ViewerCertificate":{"SSLSupportMethod":"sni-only","MinimumProtocolVersion":"TLSv1.2_2021","ACMCertificateArn":"arn:aws:acm:us-east-1:fixture"}}'
 export origins="[\"$new\",\"$old\"]"
-check() { bash check-origin.sh "$1" fixture; }
+event() {
+  local default_action=
+  if [[ $GITHUB_EVENT_NAME == repository_dispatch ]]; then default_action="deploy-$1"; fi
+  # 요청자가 임의로 보낸 값은 배포 방식과 권한에 반영하지 않는다.
+  jq -n --arg action "${action-$default_action}" --arg type "${sender_type-User}" '
+    {sender: {type:$type, login:"operator", id:7}, client_payload: {origin:"bootstrap", permission:"admin"}}
+    | if $action == "" then . else .action = $action end' >"$GITHUB_EVENT_PATH"
+}
+check() { event "$1"; bash check-origin.sh "$1" fixture; }
+
+for trigger in push workflow_dispatch; do
+  [[ $(GITHUB_EVENT_NAME=$trigger permission=error check keep) == "$old" ]]
+  [[ $(GITHUB_EVENT_NAME=$trigger GITHUB_RUN_ATTEMPT=2 check keep) == "$old" ]]
+  GITHUB_EVENT_NAME=$trigger action=deploy-apex reject check keep
+  for mode in apex cloudfront bootstrap; do GITHUB_EVENT_NAME=$trigger reject check "$mode"; done
+done
+GITHUB_EVENT_NAME=pull_request reject check keep
+GITHUB_REF=refs/heads/other reject check apex
+for mode in apex cloudfront bootstrap; do
+  event "$mode"
+  [[ $(bash deploy-mode.sh) == "$mode" ]]
+  GITHUB_RUN_ATTEMPT=2 reject check "$mode"
+  GITHUB_TRIGGERING_ACTOR=other reject check "$mode"
+  GITHUB_ACTOR=other GITHUB_TRIGGERING_ACTOR=other reject check "$mode"
+  GITHUB_ACTOR_ID=8 reject check "$mode"
+  sender_type=Bot reject check "$mode"
+  user_type=Bot reject check "$mode"
+  user_login=other reject check "$mode"
+  user_id=8 reject check "$mode"
+  for role in write maintain read none error; do permission=$role reject check "$mode"; done
+done
+for invalid in '' deploy-keep deploy-APEX deploy-other deploy-cloudfront; do
+  action=$invalid reject check apex
+done
+reject check keep
 [[ $(target=$new check apex) == "$old" ]]
 [[ $(target=$old check cloudfront) == "$old" ]]
 [[ $(push=failure fail=tls api=503 check bootstrap) == "$old" ]]
-GITHUB_EVENT_NAME=push reject check bootstrap
-GITHUB_EVENT_NAME=push reject check cloudfront
 head=stale reject check bootstrap
 head=stale reject check cloudfront
-[[ $(GITHUB_EVENT_NAME=push check keep) == "$old" ]]
-GITHUB_EVENT_NAME=push reject check apex
-head=stale reject check keep
+GITHUB_EVENT_NAME=workflow_dispatch head=stale reject check keep
 head=stale reject check apex
 apply=stale reject check apex
 result=failure reject check apex
@@ -150,6 +190,15 @@ verify() {
   grep -Fxq "APP_IMAGE=$1" active
   grep -Fxq "FRONTEND_ORIGIN=$2" active
 }
+# 첫 설치가 중단된 서버는 정상 설정을 대조하기 전까지 다시 초기화하지 않는다.
+(
+  mkdir partial
+  cp deploy.sh compose.yaml partial/
+  cd partial
+  fail=pull reject deploy first bootstrap 1
+  [[ -f .env.new && ! -e .env ]]
+  for mode in bootstrap keep apex cloudfront; do reject deploy first "$mode" 2; done
+)
 reject deploy first keep 1
 reject deploy first cloudfront 2
 reject deploy first apex 3
