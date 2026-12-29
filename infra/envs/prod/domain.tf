@@ -59,6 +59,11 @@ resource "aws_acm_certificate_validation" "site" {
   region                  = "us-east-1"
   certificate_arn         = aws_acm_certificate.site[0].arn
   validation_record_fqdns = [for record in aws_route53_record.validation : record.fqdn]
+
+  # 역할 세션 60분 안에 배포와 상태 저장 시간을 남긴다. 지연되면 발급 상태를 확인하고 재개한다.
+  timeouts {
+    create = "15m"
+  }
 }
 
 # 기존 배포는 IPv4 전용이다. CloudFront가 배포를 마친 뒤 두 A 별칭만 추가한다.
@@ -69,6 +74,14 @@ resource "aws_route53_record" "site" {
   name            = each.key
   type            = "A"
   allow_overwrite = false
+
+  lifecycle {
+    # 중단 뒤 재실행에서 배포 자체에 변경이 없어도 전파가 끝나기 전에는 공개하지 않는다.
+    precondition {
+      condition     = aws_cloudfront_distribution.main.status == "Deployed"
+      error_message = "두 별칭과 robots.txt 함수가 연결된 배포의 전파를 확인하고 다시 실행하세요."
+    }
+  }
 
   alias {
     name                   = aws_cloudfront_distribution.main.domain_name

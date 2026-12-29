@@ -80,23 +80,15 @@ data "aws_cloudfront_response_headers_policy" "security" {
   name = "Managed-SecurityHeadersPolicy"
 }
 
-# 확장자 없는 경로는 화면 주소라 index.html을 준다. 오류 응답 바꾸기는 배포 전체에 걸려 쓰지 않는다. (DEPLOYMENT.md 1-2)
+# 기본 주소만 쓸 때도 같은 소스에서 robots.txt와 SPA 처리를 제공한다. (DEPLOYMENT.md 1-2)
 resource "aws_cloudfront_function" "spa" {
   name    = "hackhu-hp-spa"
   runtime = "cloudfront-js-2.0"
   publish = true
-  code    = <<-JS
-    function handler(event) {
-      var request = event.request;
-      if (request.uri.split('/').pop().indexOf('.') === -1) {
-        request.uri = '/index.html';
-      }
-      return request;
-    }
-  JS
+  code    = file("${path.module}/domain.js")
 }
 
-# 기본 함수를 덮어쓰면 연결 전파 중에 API와 사진 경로까지 index.html로 바뀔 수 있다.
+# 전파 중인 구버전의 SPA 함수가 API와 사진 요청을 처리하지 않도록 별도 함수를 연결한다.
 resource "aws_cloudfront_function" "domain" {
   count   = local.attach_domain ? 1 : 0
   name    = "hackhu-hp-domain"
@@ -107,6 +99,7 @@ resource "aws_cloudfront_function" "domain" {
 
 resource "aws_cloudfront_distribution" "main" {
   aliases             = local.attach_domain ? local.domain_names : null
+  wait_for_deployment = true
   enabled             = true
   comment             = "hackhu-hp"
   default_root_object = "index.html"

@@ -14,7 +14,7 @@ on:
       origin:
         description: '주소 전환 전 infra/DOMAIN.md의 점검을 마친다'
         type: choice
-        options: [keep, apex, cloudfront]
+        options: [keep, apex, cloudfront, bootstrap]
         default: keep
         required: true
 
@@ -46,6 +46,7 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           mask-aws-account-id: true
       - name: 이미지 빌드, 푸시
+        if: inputs.origin != 'cloudfront'
         run: |
           account=$(aws sts get-caller-identity --query Account --output text)
           image="$account.dkr.ecr.$AWS_REGION.amazonaws.com/hackhu-hp-backend:$GITHUB_SHA"
@@ -80,15 +81,24 @@ jobs:
             echo "::error::실행 중인 hackhu-hp-app 인스턴스가 1대가 아닙니다."
             exit 1
           fi
-          key_id=$(lookup cloudfront list-public-keys \
-            --query "PublicKeyList.Items[?Name=='hackhu-hp-gallery'] | [0].Id")
+          if [[ $ORIGIN_MODE == cloudfront ]]; then
+            # 서버의 마지막 정상 설정을 쓴다. 실패한 버전의 이미지나 Compose 파일을 다시 보내지 않는다.
+            ACCOUNT=$(lookup sts get-caller-identity --query Account)
+            IMAGE=previous
+            key_id=previous
+            files=(deploy.sh)
+          else
+            key_id=$(lookup cloudfront list-public-keys \
+              --query "PublicKeyList.Items[?Name=='hackhu-hp-gallery'] | [0].Id")
+            files=(compose.yaml deploy.sh)
+          fi
           origin=$(bash infra/deploy/check-origin.sh "$ORIGIN_MODE" "hackhu-hp-uploads-$ACCOUNT") || {
             echo "::error::주소 전환 조건 또는 최신 develop을 확인하지 못했습니다. infra/DOMAIN.md를 확인하세요."
             exit 1
           }
 
           # 인스턴스에 레포가 없어서 서버 쪽 파일을 명령에 실어 보낸다. 명령 내용은 plan 역할로도 읽히니 비밀값을 넣지 않는다.
-          payload=$(tar -czf - -C infra/deploy compose.yaml deploy.sh | base64 -w0)
+          payload=$(tar -czf - -C infra/deploy "${files[@]}" | base64 -w0)
           # 늦게 도착한 명령은 배포 파일을 풀기 전에 막는다.
           jq -n --arg p "$payload" --arg n "$GITHUB_RUN_NUMBER" \
             --arg run "bash deploy.sh $IMAGE $origin $key_id hackhu-hp-uploads-$ACCOUNT $ORIGIN_MODE $GITHUB_RUN_NUMBER" \
@@ -120,6 +130,7 @@ jobs:
   # 새 API를 쓰는 화면이 먼저 나가지 않게 백엔드가 성공한 뒤에 올린다.
   frontend:
     needs: backend
+    if: inputs.origin != 'cloudfront'
     runs-on: ubuntu-latest
     permissions:
       contents: read

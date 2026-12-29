@@ -43,6 +43,9 @@ jobs:
           # PM이 상태를 만든 버전. plan과 같이 올린다.
           terraform_version: 1.15.6
           terraform_wrapper: false
+      # 역할 세션 60분에서 상태 저장과 잠금 해제 시간을 남긴다. init과 plan도 같은 세션을 쓴다.
+      - name: 적용 중단 시각 설정
+        run: echo "APPLY_STOP=$(( $(date +%s) + 50 * 60 ))" >> "$GITHUB_ENV"
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_TERRAFORM_APPLY_ROLE_ARN }}
@@ -61,4 +64,14 @@ jobs:
               end' >> "$GITHUB_STEP_SUMMARY"
       # 위에서 만든 plan만 적용한다. 그 사이 상태가 바뀌었으면 Terraform이 거부한다.
       - name: apply
-        run: terraform apply -input=false -lock-timeout=10m tfplan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha) == "$GITHUB_SHA" ]] || exit 1
+          remaining=$(( APPLY_STOP - $(date +%s) ))
+          if (( remaining < 30 * 60 )); then
+            echo "::error::적용 시간이 부족합니다. infra/DOMAIN.md에 따라 새 실행에서 다시 확인하세요."
+            exit 1
+          fi
+          # Terraform에 한 번만 중단을 요청한다. 진행 중인 작업과 상태 저장이 끝날 때까지 기다린다.
+          timeout --foreground --signal=INT "${remaining}s" terraform apply -input=false -lock-timeout=10m tfplan

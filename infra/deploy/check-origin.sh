@@ -7,7 +7,7 @@ apex=https://khuhackhu.kr
 
 case "$mode" in
   keep) ;;
-  apex|cloudfront) [[ $GITHUB_EVENT_NAME == workflow_dispatch ]] || exit 1 ;;
+  apex|cloudfront|bootstrap) [[ $GITHUB_EVENT_NAME == workflow_dispatch ]] || exit 1 ;;
   *) exit 1 ;;
 esac
 
@@ -36,8 +36,11 @@ if [[ $mode != keep ]]; then
   aws s3api get-bucket-cors --bucket "$bucket" --output json |
     jq -e --arg old "$default" --arg new "$apex" --arg mode "$mode" '
       .CORSRules | length == 1 and (.[0] | .AllowedMethods == ["PUT"] and .AllowedHeaders == ["*"] and
-        ((.AllowedOrigins | sort) == ([$old, $new] | sort) or ($mode == "cloudfront" and .AllowedOrigins == [$old])))' >/dev/null
+        ((.AllowedOrigins | sort) == ([$old, $new] | sort) or ($mode != "apex" and .AllowedOrigins == [$old])))' >/dev/null
+fi
 
+# 빈 서버는 이 배포에서 처음 API와 화면을 올린다. 운영 중인 서버에서만 주소를 바꾼다.
+if [[ $mode == apex || $mode == cloudfront ]]; then
   probe() {
     local response
     response=$(curl -qsS --max-time 15 --tlsv1.2 --tls-max 1.2 --output /dev/null --write-out '%{http_code} %{redirect_url}' "$1")
@@ -47,9 +50,13 @@ if [[ $mode != keep ]]; then
   if [[ $mode == apex ]]; then
     target=$apex
     probe https://www.khuhackhu.kr/ "301 $apex/"
-    probe "$target/api/v1/users/me" "401 "
+    for host in "$default" "$apex" https://www.khuhackhu.kr; do
+      robots=$(curl -qsS --max-time 15 --write-out '%{http_code} %{content_type}' "$host/robots.txt")
+      [[ $robots == $'User-agent: *\nDisallow: /\n200 text/plain' ]] || exit 1
+    done
   fi
   probe "$target/" "200 "
+  probe "$target/api/v1/users/me" "401 "
 fi
 
 # 대기했거나 이전 커밋을 다시 실행한 경우 서버에 보내지 않는다.

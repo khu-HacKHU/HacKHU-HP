@@ -18,7 +18,7 @@ mock_provider "aws" {
   }
   mock_resource "aws_cloudfront_distribution" {
     override_during = plan
-    defaults        = { domain_name = "test.cloudfront.net" }
+    defaults        = { status = "Deployed", domain_name = "test.cloudfront.net" }
   }
   mock_resource "aws_acm_certificate" {
     override_during = plan
@@ -36,6 +36,12 @@ mock_provider "aws" {
   }
 }
 
+override_resource {
+  target          = aws_cloudfront_function.spa
+  override_during = plan
+  values          = { arn = "arn:aws:cloudfront::000000000000:function/spa" }
+}
+
 run "default_address" {
   command = plan
   variables { domain_mode = "cloudfront" }
@@ -43,6 +49,8 @@ run "default_address" {
     condition = (
       length(aws_acm_certificate.site) == 0 && length(data.aws_acm_certificate.existing) == 0 &&
       length(aws_route53_record.validation) == 0 && length(aws_route53_record.site) == 0 &&
+      aws_cloudfront_function.spa.publish && aws_cloudfront_function.spa.code == file("${path.module}/domain.js") &&
+      one(aws_cloudfront_distribution.main.default_cache_behavior[0].function_association).function_arn == aws_cloudfront_function.spa.arn &&
       length(aws_cloudfront_function.domain) == 0 && aws_cloudfront_distribution.main.aliases == null &&
       alltrue([for b in aws_cloudfront_distribution.main.ordered_cache_behavior : length(b.function_association) == 0]) &&
       aws_cloudfront_distribution.main.viewer_certificate[0].cloudfront_default_certificate &&
@@ -62,6 +70,7 @@ run "issue" {
       contains(aws_acm_certificate.site[0].subject_alternative_names, "www.khuhackhu.kr") &&
       aws_acm_certificate.site[0].validation_method == "DNS" && length(data.aws_acm_certificate.existing) == 0 &&
       aws_acm_certificate_validation.site[0].region == "us-east-1" &&
+      aws_acm_certificate_validation.site[0].timeouts.create == "15m" &&
       length(aws_route53_record.validation) == 2 &&
       alltrue([for r in aws_route53_record.validation : r.type == "CNAME" && !r.allow_overwrite]) &&
       aws_cloudfront_distribution.main.viewer_certificate[0].acm_certificate_arn == aws_acm_certificate_validation.site[0].certificate_arn
@@ -79,7 +88,12 @@ run "issue" {
       !aws_cloudfront_distribution.main.viewer_certificate[0].cloudfront_default_certificate &&
       aws_cloudfront_distribution.main.viewer_certificate[0].minimum_protocol_version == "TLSv1.2_2021" &&
       aws_cloudfront_distribution.main.viewer_certificate[0].ssl_support_method == "sni-only" &&
-      alltrue([for b in aws_cloudfront_distribution.main.ordered_cache_behavior : one(b.function_association).event_type == "viewer-request"]) &&
+      aws_cloudfront_distribution.main.wait_for_deployment &&
+      aws_cloudfront_function.domain[0].publish && aws_cloudfront_function.domain[0].code == aws_cloudfront_function.spa.code &&
+      alltrue([for b in concat(aws_cloudfront_distribution.main.default_cache_behavior, aws_cloudfront_distribution.main.ordered_cache_behavior) :
+        one(b.function_association).event_type == "viewer-request" &&
+        one(b.function_association).function_arn == aws_cloudfront_function.domain[0].arn
+      ]) &&
       aws_cloudfront_distribution.main.ordered_cache_behavior[0].path_pattern == "/api/*" &&
       contains(aws_cloudfront_distribution.main.ordered_cache_behavior[0].allowed_methods, "POST") &&
       aws_cloudfront_distribution.main.ordered_cache_behavior[1].path_pattern == "/gallery/*" &&
@@ -109,6 +123,17 @@ run "reuse" {
     )
     error_message = "기존 인증서를 사용할 때 검증 레코드나 인증서를 다시 만들지 마세요."
   }
+}
+
+run "wait_for_distribution" {
+  command = plan
+  variables { domain_mode = "reuse" }
+  override_resource {
+    target          = aws_cloudfront_distribution.main
+    override_during = plan
+    values          = { status = "InProgress" }
+  }
+  expect_failures = [aws_route53_record.site]
 }
 
 run "invalid_mode" {

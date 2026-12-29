@@ -1,6 +1,6 @@
 #!/bin/bash
-# 서버에서 root로 돈다. 배포 워크플로가 SSM으로 compose.yaml과 함께 보내 실행한다. (DEPLOYMENT.md 3-5, 6절)
-# 사용법: deploy.sh <앱 이미지> <기본 출처> <공개 키 ID> <버킷> <keep|apex|cloudfront> <실행 번호>
+# 서버에서 root로 돈다. 배포 워크플로가 SSM으로 보내 실행한다. (DEPLOYMENT.md 3-5, 6절)
+# 사용법: deploy.sh <앱 이미지> <기본 출처> <공개 키 ID> <버킷> <keep|apex|cloudfront|bootstrap> <실행 번호>
 # 출력이 공개 레포의 워크플로 로그에 남는다. 비밀값과 앱 로그를 찍지 않는다.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -22,6 +22,9 @@ if [[ -f .deploy-run ]]; then
 fi
 printf '%s\n' "$6" >.deploy-run
 
+# AL2023 기본 Python으로 Actuator의 최상위 상태를 읽는다. 앱을 바꾸기 전에 확인한다.
+python3 -I -c 'import json'
+
 APEX=https://khuhackhu.kr
 previous=
 if [[ -f .env ]]; then
@@ -33,9 +36,19 @@ if [[ -f .env ]]; then
   [[ $previous == "$DEFAULT_ORIGIN" || $previous == "$APEX" ]] || exit 1
 fi
 case $5 in
-  keep) FRONTEND_ORIGIN=${previous:?첫 배포에는 주소를 지정해야 합니다.} ;;
-  apex) FRONTEND_ORIGIN=$APEX ;;
-  cloudfront) FRONTEND_ORIGIN=$DEFAULT_ORIGIN ;;
+  keep) FRONTEND_ORIGIN=${previous:?마지막 정상 설정이 없습니다. infra/DOMAIN.md를 확인하세요.} ;;
+  apex)
+    [[ -n $previous ]] && grep -Fxq "APP_IMAGE=$IMAGE" .env || exit 1
+    FRONTEND_ORIGIN=$APEX ;;
+  cloudfront)
+    [[ -n $previous && -f compose.yaml && -f app.env && -f db.env ]] || exit 1
+    FRONTEND_ORIGIN=$DEFAULT_ORIGIN ;;
+  bootstrap)
+    # 운영 서버에서 정상 설정을 잃었을 때 새 설치로 덮어쓰지 않는다.
+    [[ ! -e .env && ! -e app.env && ! -e db.env && ! -e .env.new ]] || exit 1
+    containers=$(docker ps -aq --filter label=com.docker.compose.project=hackhu-hp)
+    [[ -z $containers ]] || exit 1
+    FRONTEND_ORIGIN=$DEFAULT_ORIGIN ;;
   *) exit 1 ;;
 esac
 
@@ -85,12 +98,49 @@ S3_BUCKET=$S3_BUCKET
 EOF
 }
 
+health_up() {
+  # 정상 응답에도 groups가 포함될 수 있다. 하위 구성 요소의 상태로 판단하지 않는다.
+  curl -qs --max-time 3 -w '\n%{http_code}' http://127.0.0.1:8080/actuator/health |
+    python3 -I -c '
+import json, sys
+body, _, code = sys.stdin.buffer.read().rpartition(b"\n")
+try:
+    health = json.loads(body) if code == b"200" else None
+except ValueError:
+    sys.exit(1)
+sys.exit(not (isinstance(health, dict) and health.get("status") == "UP"))
+'
+}
+
+# 브라우저와 같이 자격 증명, JSON과 인증 헤더를 허용하는 출처 하나를 요구한다.
+preflight() {
+  curl -qs --max-time 3 -o /dev/null -D - -w '%{http_code}' -X OPTIONS \
+    -H "Origin: $1" -H "Access-Control-Request-Method: POST" \
+    -H "Access-Control-Request-Headers: content-type,authorization" \
+    http://127.0.0.1:8080/api/v1/auth/signup |
+    awk -v origin="$1" '
+      /:/ {
+        name = tolower(substr($0, 1, index($0, ":") - 1))
+        sub(/^[^:]+:[ \t]*/, "")
+        sub(/[ \t\r]+$/, "")
+        if (name == "access-control-allow-origin" && $0 == origin) matched++
+        if (name == "access-control-allow-credentials" && $0 == "true") credentials++
+        if (name == "access-control-allow-methods" && $0 ~ /(^|,)[ \t]*POST[ \t]*(,|$)/) post++
+        if (name == "access-control-allow-headers") {
+          if (tolower($0) ~ /(^|,)[ \t]*content-type[ \t]*(,|$)/) content++
+          if (tolower($0) ~ /(^|,)[ \t]*authorization[ \t]*(,|$)/) auth++
+        }
+        count[name]++
+      }
+      END {
+        exit !($0 == "200" && matched && count["access-control-allow-origin"] == 1 &&
+          credentials && count["access-control-allow-credentials"] == 1 && post && content && auth)
+      }'
+}
+
 healthy() {
   for _ in $(seq 36); do
-    # 앱이 떠도 Spring의 출처 설정이 틀리면 가입과 인증을 할 수 없다. 데이터 없는 사전 요청만 보낸다.
-    if curl -fs --max-time 3 -o /dev/null http://127.0.0.1:8080/actuator/health &&
-      curl -fs --max-time 3 -o /dev/null -X OPTIONS -H "Origin: $1" \
-        -H "Access-Control-Request-Method: POST" http://127.0.0.1:8080/api/v1/auth/signup; then
+    if health_up && preflight "$1"; then
       return 0
     fi
     sleep 5
@@ -98,43 +148,50 @@ healthy() {
   return 1
 }
 
-{
-  required DATABASE_PASSWORD database-password
-  required JWT_SECRET jwt-secret
-  required GALLERY_CDN_PRIVATE_KEY gallery-cdn-private-key
-  optional INITIAL_ADMIN_EMAIL initial-admin-email
-  optional INITIAL_ADMIN_NAME initial-admin-name
-  optional INITIAL_ADMIN_PASSWORD initial-admin-password
-} >app.env.new
-required POSTGRES_PASSWORD postgres-password >db.env.new
-mv app.env.new app.env
-mv db.env.new db.env
+if [[ $5 == cloudfront ]]; then
+  # 최신 이미지가 실패했을 수 있다. 마지막 정상 이미지와 설정을 그대로 두고 출처 한 줄만 바꾼다.
+  sed "s|^FRONTEND_ORIGIN=.*|FRONTEND_ORIGIN=$DEFAULT_ORIGIN|" .env >.env.new
+else
+  {
+    required DATABASE_PASSWORD database-password
+    required JWT_SECRET jwt-secret
+    required GALLERY_CDN_PRIVATE_KEY gallery-cdn-private-key
+    optional INITIAL_ADMIN_EMAIL initial-admin-email
+    optional INITIAL_ADMIN_NAME initial-admin-name
+    optional INITIAL_ADMIN_PASSWORD initial-admin-password
+  } >app.env.new
+  required POSTGRES_PASSWORD postgres-password >db.env.new
+  mv app.env.new app.env
+  mv db.env.new db.env
 
-write_settings
+  write_settings
 
-aws ecr get-login-password --region "$REGION" |
-  docker login --username AWS --password-stdin "${IMAGE%%/*}" >/dev/null
-docker compose --env-file .env.new pull --quiet app
+  aws ecr get-login-password --region "$REGION" |
+    docker login --username AWS --password-stdin "${IMAGE%%/*}" >/dev/null
+  docker compose --env-file .env.new pull --quiet app
 
-# DB는 없을 때만 띄운다. 이미 떠 있으면 설정이 바뀌어도 다시 만들지 않는다.
-docker compose --env-file .env.new up -d --no-recreate --wait db
+  # DB는 없을 때만 띄운다. 이미 떠 있으면 설정이 바뀌어도 다시 만들지 않는다.
+  docker compose --env-file .env.new up -d --no-recreate --wait db
 
-# 앱은 슈퍼유저가 아닌 전용 계정으로 붙는다. 비밀번호는 명령줄에 싣지 않고 환경 변수로 넘긴다. (DEPLOYMENT.md 3-1)
-PGPW=$(secret database-password)
-export PGPW
-docker compose --env-file .env.new exec -T -e PGPW db psql -U postgres -v ON_ERROR_STOP=1 -q <<'SQL'
+  # 앱은 슈퍼유저가 아닌 전용 계정으로 붙는다. 비밀번호는 명령줄에 싣지 않고 환경 변수로 넘긴다. (DEPLOYMENT.md 3-1)
+  PGPW=$(secret database-password)
+  export PGPW
+  docker compose --env-file .env.new exec -T -e PGPW db psql -U postgres -v ON_ERROR_STOP=1 -q <<'SQL'
 \getenv pw PGPW
 SELECT format('CREATE ROLE hackhu LOGIN PASSWORD %L', :'pw')
   WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'hackhu') \gexec
 SELECT 'CREATE DATABASE hackhu OWNER hackhu'
   WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'hackhu') \gexec
 SQL
-unset PGPW
+  unset PGPW
+fi
 
 # 같은 이미지로 주소만 바꿀 때도 이전 설정 전체를 남긴다.
-if docker compose --env-file .env.new up -d --no-deps app && healthy "$FRONTEND_ORIGIN" && mv .env.new .env; then
-  echo "배포 완료: ${IMAGE##*:}"
-  docker image prune -af --filter "until=168h" >/dev/null || true
+if docker compose --env-file .env.new up -d --no-deps --pull never app && healthy "$FRONTEND_ORIGIN" && mv .env.new .env; then
+  echo "배포 완료"
+  if [[ $5 != cloudfront ]]; then
+    docker image prune -af --filter "until=168h" >/dev/null || true
+  fi
   exit 0
 fi
 
@@ -143,7 +200,7 @@ if [[ ! -f .env ]]; then
   echo "되돌릴 이전 설정이 없습니다." >&2
   exit 1
 fi
-if docker compose --env-file .env up -d --no-deps app && healthy "$previous"; then
+if docker compose --env-file .env up -d --no-deps --pull never app && healthy "$previous"; then
   echo "이전 이미지와 주소로 되돌렸습니다." >&2
 else
   echo "이전 설정으로도 복구에 실패했습니다." >&2
