@@ -1,7 +1,7 @@
-# 위임, DNSSEC와 기존 인증서를 확인한 뒤 같은 PR에서 발급 또는 재사용을 선택한다. (infra/DOMAIN.md)
+# 기존 영역과 배포를 유지하고 두 이름을 한 인증서로 발급한다. (infra/DOMAIN.md)
 variable "domain_mode" {
   type     = string
-  default  = "cloudfront"
+  default  = "issue"
   nullable = false
 
   validation {
@@ -35,6 +35,10 @@ resource "aws_acm_certificate" "site" {
   domain_name               = local.apex
   subject_alternative_names = ["www.${local.apex}"]
   validation_method         = "DNS"
+
+  options {
+    export = "DISABLED"
+  }
 
   lifecycle {
     create_before_destroy = true

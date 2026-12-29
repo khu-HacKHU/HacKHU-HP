@@ -61,21 +61,22 @@ run "default_address" {
   }
 }
 
+# PR plan과 자동 apply가 쓰는 값 그대로 신규 발급을 검증한다.
 run "issue" {
   command = plan
-  variables { domain_mode = "issue" }
   assert {
     condition = (
+      length(aws_acm_certificate.site) == 1 && one(aws_acm_certificate.site[0].options).export == "DISABLED" &&
       aws_acm_certificate.site[0].region == "us-east-1" && aws_acm_certificate.site[0].domain_name == "khuhackhu.kr" &&
-      contains(aws_acm_certificate.site[0].subject_alternative_names, "www.khuhackhu.kr") &&
+      setunion(["khuhackhu.kr"], aws_acm_certificate.site[0].subject_alternative_names) == toset(["khuhackhu.kr", "www.khuhackhu.kr"]) &&
       aws_acm_certificate.site[0].validation_method == "DNS" && length(data.aws_acm_certificate.existing) == 0 &&
       aws_acm_certificate_validation.site[0].region == "us-east-1" &&
       aws_acm_certificate_validation.site[0].timeouts.create == "15m" &&
-      length(aws_route53_record.validation) == 2 &&
+      toset(keys(aws_route53_record.validation)) == toset(["khuhackhu.kr", "www.khuhackhu.kr"]) &&
       alltrue([for r in aws_route53_record.validation : r.type == "CNAME" && !r.allow_overwrite]) &&
       aws_cloudfront_distribution.main.viewer_certificate[0].acm_certificate_arn == aws_acm_certificate_validation.site[0].certificate_arn
     )
-    error_message = "두 이름을 DNS로 검증한 인증서를 연결하세요."
+    error_message = "두 이름만 DNS로 검증하고 내보내기를 끈 인증서 하나를 연결하세요."
   }
   assert {
     condition = (
