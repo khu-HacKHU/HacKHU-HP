@@ -44,7 +44,7 @@ output "cloudfront_distribution_id" {
 }
 
 output "frontend_origin" {
-  description = "FRONTEND_ORIGIN, GALLERY_CDN_BASE_URL"
+  description = "FRONTEND_ORIGIN, GALLERY_CDN_BASE_URL 전환 목표. 실행 중인 주소는 마지막 성공한 Deploy가 정한다."
   value       = local.frontend_origin
 }
 

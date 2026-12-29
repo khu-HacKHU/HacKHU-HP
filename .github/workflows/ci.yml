@@ -118,6 +118,11 @@ jobs:
             terraform -chdir="$dir" validate
             echo "::endgroup::"
           done
+      - name: 도메인 전환과 복귀 검사
+        run: |
+          terraform -chdir=infra/envs/prod test -filter=tests/domain.tftest.hcl
+          node --test infra/envs/prod/tests/domain.test.cjs
+          bash infra/deploy/tests/domain.sh
 
   repo:
     needs: changes

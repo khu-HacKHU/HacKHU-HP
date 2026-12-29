@@ -99,7 +99,8 @@ resource "aws_s3_bucket_cors_configuration" "uploads" {
   bucket = aws_s3_bucket.uploads.id
   cors_rule {
     allowed_methods = ["PUT"]
-    allowed_origins = [local.frontend_origin]
+    # 앱이 전환을 마치기 전과 실패 후에도 기존 사진과 첨부 PUT이 가능해야 한다.
+    allowed_origins = distinct([local.default_origin, local.frontend_origin])
     allowed_headers = ["*"]
     max_age_seconds = 3000
   }

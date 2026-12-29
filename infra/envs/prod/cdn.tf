@@ -1,8 +1,3 @@
-# 도메인을 사기 전이라 CloudFront 기본 주소를 쓴다. 사면 같은 배포에 붙인다. (DEPLOYMENT.md 1-3)
-locals {
-  frontend_origin = "https://${aws_cloudfront_distribution.main.domain_name}"
-}
-
 # CloudFront에서 서버까지가 공중망을 지나지 않게 VPC 안으로 전달한다. 평문은 그대로다. (DEPLOYMENT.md 9-1, 9-2)
 resource "aws_cloudfront_vpc_origin" "app" {
   vpc_origin_endpoint_config {
@@ -101,7 +96,17 @@ resource "aws_cloudfront_function" "spa" {
   JS
 }
 
+# 기본 함수를 덮어쓰면 연결 전파 중에 API와 사진 경로까지 index.html로 바뀔 수 있다.
+resource "aws_cloudfront_function" "domain" {
+  count   = local.attach_domain ? 1 : 0
+  name    = "hackhu-hp-domain"
+  runtime = "cloudfront-js-2.0"
+  publish = true
+  code    = file("${path.module}/domain.js")
+}
+
 resource "aws_cloudfront_distribution" "main" {
+  aliases             = local.attach_domain ? local.domain_names : null
   enabled             = true
   comment             = "hackhu-hp"
   default_root_object = "index.html"
@@ -141,12 +146,20 @@ resource "aws_cloudfront_distribution" "main" {
 
     function_association {
       event_type   = "viewer-request"
-      function_arn = aws_cloudfront_function.spa.arn
+      function_arn = local.attach_domain ? aws_cloudfront_function.domain[0].arn : aws_cloudfront_function.spa.arn
     }
   }
 
   # 로그인과 글쓰기에 GET 밖의 요청 방식이 필요하다. 쿠키와 헤더를 모두 넘기고 캐시하지 않는다. (DEPLOYMENT.md 1-1)
   ordered_cache_behavior {
+    dynamic "function_association" {
+      for_each = aws_cloudfront_function.domain
+      content {
+        event_type   = "viewer-request"
+        function_arn = function_association.value.arn
+      }
+    }
+
     path_pattern               = "/api/*"
     target_origin_id           = "app"
     viewer_protocol_policy     = "https-only"
@@ -160,6 +173,14 @@ resource "aws_cloudfront_distribution" "main" {
 
   # 앱이 만드는 객체 키가 gallery/{uuid} 형식이라 경로를 그대로 버킷 키로 넘긴다. 첨부(attachment/)는 열리지 않는다.
   ordered_cache_behavior {
+    dynamic "function_association" {
+      for_each = aws_cloudfront_function.domain
+      content {
+        event_type   = "viewer-request"
+        function_arn = function_association.value.arn
+      }
+    }
+
     path_pattern               = "/gallery/*"
     target_origin_id           = "uploads"
     viewer_protocol_policy     = "https-only"
@@ -178,6 +199,9 @@ resource "aws_cloudfront_distribution" "main" {
   }
 
   viewer_certificate {
-    cloudfront_default_certificate = true
+    cloudfront_default_certificate = !local.attach_domain
+    acm_certificate_arn            = local.certificate_arn
+    ssl_support_method             = local.attach_domain ? "sni-only" : null
+    minimum_protocol_version       = local.attach_domain ? "TLSv1.2_2021" : null
   }
 }

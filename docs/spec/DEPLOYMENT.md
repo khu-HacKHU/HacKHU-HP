@@ -71,21 +71,16 @@ CloudFront는 경로별로 허용할 요청 방식을 따로 정하고 **기본�
 
 **배포를 새로 만들지 않는다.** 도메인을 붙이려고 배포를 하나 더 만들면 환경이 두 벌이 된다.
 
-`khuhackhu.kr`은 2026년 12월 21일 호스팅케이알에 등록됐다. Route 53 공개 호스팅 영역을 만드는 것만으로는 기존 DNS가 바뀌지 않는다. (#231)
+`khuhackhu.kr`은 2026년 12월 21일 호스팅케이알에 등록됐다. #231에서 준비한 Route 53 공개 영역과 위임, DNSSEC 서명은 유지한다. 운영자는 위임과 DS를 검증한 뒤 인증서와 별칭을 준비하고 앱 주소를 따로 전환한다. 전환과 복귀 순서는 운영 절차를 따른다. ([DOMAIN.md](../../infra/DOMAIN.md))
 
-1. PM은 운영 Terraform 적용 후 초기화된 `infra/envs/prod`에서 `terraform output name_servers`로 네임서버 4개를 확인한다.
-2. 운영진과 도메인 소유권, 기존 DNS 레코드와 DNSSEC 설정을 확인한다. 유지할 레코드는 위임 전에 Terraform으로 옮겨 새 네임서버에서 검증한다. DS 레코드가 있으면 기존 서명 위임을 해제하고 TTL이 만료될 때까지 전환을 보류한다.
-3. 운영진은 기존 네임서버를 기록한 뒤 호스팅케이알의 도메인 관리 → khuhackhu.kr → DNS 설정에서 네임서버를 위 4개로 교체한다. 전파 중에는 기존 DNS도 유지한다.
-4. PM은 `dig +short NS khuhackhu.kr` 결과가 위 4개와 일치하고 기존 서비스가 동작하는지 확인한다. 장애가 생기면 운영진이 기존 네임서버로 복구한다. 인증서 검증과 CloudFront 연결, TLS 설정은 #170에서 진행한다.
-
-- **ACM 인증서는 `us-east-1`에 하나 만든다.** CloudFront가 붙일 수 있는 인증서는 그 리전에만 있다. 리전을 틀리면 인증서가 보이지 않는다. SAN에 apex와 `www`를 함께 넣는다.
+- **ACM 인증서는 `us-east-1`에서 apex와 `www`를 함께 포함한 하나를 쓴다.** 기존 인증서를 먼저 확인하고 필요하면 DNS 검증으로 발급한다. 같은 배포에 SNI와 `TLSv1.2_2021` 정책을 적용한다.
 - **apex에는 CNAME을 걸 수 없다.** Route 53 호스티드 존을 하나 두고 A 레코드를 CloudFront로 ALIAS한다. 호스티드 존은 1개당 월 $0.50이다.
-- `www`를 apex로 보내는 301은 CloudFront 함수로 한다. 버킷이나 배포를 더 만들지 않는다.
+- CloudFront 함수는 `www`의 GET과 HEAD를 301로 apex에 보낸다. 본문이 사라질 수 있는 쓰기 요청은 전달하지 않는다. API와 사진 요청은 활성 주소로 직접 보낸다.
 - **공개하기 전까지는 전체 수집을 거부하는 `robots.txt`를 둔다.** S5 공격 실습이 끝나고 DB를 비운 뒤에 푼다. (#129) 그 전에 검색 결과에 남으면 실습용 데이터가 노출된다.
 
 **도메인을 붙이는 날 로그인해 있던 사람은 한 번 로그아웃된다.** refresh 쿠키에 `Domain`을 두지 않아 쿠키가 발급받은 호스트에만 실리기 때문이다. ([auth/backend/5-1-QUALITY-SECURITY.md](auth/backend/5-1-QUALITY-SECURITY.md) 5-1-5) 공개 전에 옮기거나, 공개 뒤라면 미리 공지한다.
 
-프론트엔드와 API가 같은 출처라서 **CORS가 동작에 관여하지 않는다.** 브라우저가 동일 출처 요청에 CORS를 적용하지 않기 때문이다. 백엔드의 CORS 설정은 그대로 두고 지우지 않는다. 출처가 갈리는 구성으로 바뀔 때 필요하고, 남겨 두어도 동일 출처 요청에는 영향이 없다. ([auth/backend/5-1-QUALITY-SECURITY.md](auth/backend/5-1-QUALITY-SECURITY.md)) `FRONTEND_ORIGIN`은 CORS보다 로그인, refresh, 로그아웃의 `Origin` 검사에서 실제로 쓰인다. (4절)
+브라우저에서 화면과 API는 같은 출처다. CloudFront에서 앱으로 가는 구간은 HTTP이므로 Spring은 HTTPS `Origin`이 있는 가입 등도 CORS로 검사할 수 있다. 로그인, refresh, 로그아웃은 `Origin`이 없을 때도 거부한다. 두 검사는 `FRONTEND_ORIGIN` 하나를 공유한다. 전환 중 S3의 사진과 첨부 업로드 PUT에만 기존 주소와 새 주소를 함께 허용한다. ([인증 보안 명세](auth/backend/5-1-QUALITY-SECURITY.md))
 
 <br>
 
@@ -225,7 +220,7 @@ RDS를 쓰지 않게 되어 **스냅샷과 백업을 직접 챙겨야 한다.** 
 1. GitHub Actions가 앱 이미지를 `linux/arm64`로 빌드해 ECR에 푸시한다. 태그는 커밋 SHA다.
 2. Actions가 SSM `SendCommand`로 인스턴스에서 배포 스크립트를 돌린다.
 3. 스크립트가 ECR에서 새 이미지를 받아 앱 컨테이너만 다시 올린다. DB 컨테이너는 건드리지 않는다.
-4. `/actuator/health`가 통과하면 끝이다. 통과하지 못하면 6절대로 되돌린다.
+4. `/actuator/health`와 선택한 출처의 가입 사전 요청이 통과해야 이미지와 주소를 함께 기록한다. 통과하지 못하면 6절대로 되돌린다.
 
 Actions가 쓰는 자격 증명은 OIDC로 받은 배포 역할이다. 액세스 키를 만들지 않는다. 인스턴스가 받는 권한은 `/hackhu-hp/app/` 경로의 역할이고 권한 경계가 걸려 있다. ([infra/bootstrap/README.md](../../infra/bootstrap/README.md))
 
@@ -285,9 +280,9 @@ PM이 추정한 후보 셋 가운데 상한에 들어오는 것은 마지막 하
 | `JWT_SECRET` | **시크릿** | Secrets Manager. Base64로 인코딩한 32바이트 이상 |
 | `GALLERY_CDN_PRIVATE_KEY` | **시크릿** | Secrets Manager. 서명용 RSA 개인 키 PEM |
 | `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_PASSWORD` | **시크릿** | Secrets Manager. 처음 관리자의 이메일, 이름, 초기 비밀번호. 빈 DB에 처음 배포할 때만 넘기고, 관리자를 만든 뒤 값을 비움 (아래, #23) |
-| `GALLERY_CDN_BASE_URL`, `GALLERY_CDN_KEY_PAIR_ID` | 설정 | Terraform 출력 |
+| `GALLERY_CDN_BASE_URL`, `GALLERY_CDN_KEY_PAIR_ID` | 설정 | 각각 `FRONTEND_ORIGIN`과 같은 주소, 기존 CloudFront 공개 키 ID |
 | `S3_BUCKET`, `AWS_REGION` | 설정 | Terraform 출력 |
-| `FRONTEND_ORIGIN` | 설정 | 주소 하나. 도메인 연결 전에는 CloudFront 기본 주소, 연결 뒤에는 apex (1-3). `*`를 쓰지 않음 |
+| `FRONTEND_ORIGIN` | 설정 | 자동 배포는 직전 성공 주소를 유지함. 수동 Deploy에서만 검증 후 기본 주소와 apex 사이를 전환함 (1-3) |
 | `TRUSTED_PROXY_CIDRS` | 설정 | **`0.0.0.0/0`.** VPC origin이라 8080에 닿는 것이 우리 CloudFront뿐이다. 아래 4-2 |
 | `TRUSTED_PROXY_HOPS` | 설정 | **`1`.** 아래 4-2 |
 
@@ -364,8 +359,8 @@ CloudFront는 클라이언트가 보낸 `X-Forwarded-For`를 지우지 않고 **
 
 | 시점 | 하는 일 | 쓰는 역할 |
 |---|---|---|
-| `infra/` PR | `terraform plan`을 돌려 결과를 PR에 붙임 | `hackhu-hp-terraform-plan`. 읽기 전용 |
-| `develop` 머지 | `terraform apply` | `hackhu-hp-terraform-apply` |
+| 같은 저장소에서 `develop`을 대상으로 `infra/envs/prod/`를 바꾸는 PR | `terraform plan`을 돌려 결과를 PR에 붙임 | `hackhu-hp-terraform-plan`. 읽기 전용 |
+| `develop`에 `infra/envs/prod/` 변경 반영 | 앱 배포와 독립적으로 `terraform apply` | `hackhu-hp-terraform-apply` |
 | 앱 배포 | 이미지를 ECR에 푸시하고 SSM으로 컨테이너를 올림 (3-5) | **당분간 `hackhu-hp-terraform-apply`를 함께 쓴다.** 아래 |
 | 부트스트랩 | 상태 저장 S3 버킷, OIDC 공급자, 배포 역할, 권한 경계를 **PM이 로컬에서 한 번** 적용함 | 없음. 단기 자격 증명 |
 
@@ -406,7 +401,7 @@ PR에서 `terraform fmt -check`와 `validate`는 이미 CI가 돌린다. Checkov
 
 | 대상 | 방법 |
 |---|---|
-| 백엔드 | 이전 커밋 SHA 태그의 이미지로 앱 컨테이너를 다시 올림 (3-5). DB 컨테이너는 건드리지 않음 |
+| 백엔드 | 앱 시작이나 상태 확인 실패 시 직전 정상 이미지와 주소를 함께 복원함 (3-5). 전환 성공 후 주소만 복귀하려면 수동 Deploy에서 `cloudfront`를 선택함 |
 | 프론트엔드 | 이전 빌드를 S3에 다시 올리고 CloudFront 캐시를 무효화함 |
 | Terraform | 되돌리는 PR을 올려 `apply`함 |
 | **DB 마이그레이션** | **되돌리지 않음.** 아래 6-1 |

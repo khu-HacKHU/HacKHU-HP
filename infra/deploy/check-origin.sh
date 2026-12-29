@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# 러너에서 실행한다. 자동 배포는 마지막 주소를 유지하고 전환은 수동 Deploy에서만 허용한다.
+set -euo pipefail
+mode=${1:?}
+bucket=${2:?}
+apex=https://khuhackhu.kr
+
+case "$mode" in
+  keep) ;;
+  apex|cloudfront) [[ $GITHUB_EVENT_NAME == workflow_dispatch ]] || exit 1 ;;
+  *) exit 1 ;;
+esac
+
+distribution=$(aws cloudfront list-distributions --output json | jq -ec '
+  [.DistributionList.Items[] | select(.Comment == "hackhu-hp")]
+  | select(length == 1) | .[0] | select(.Enabled == true)')
+domain=$(jq -er '.DomainName | select(test("^[a-z0-9]+[.]cloudfront[.]net$"))' <<<"$distribution")
+default="https://$domain"
+
+if [[ $mode == apex ]]; then
+  # apply와 Deploy는 독립적으로 돈다. 다른 커밋의 성공이나 진행 중인 적용을 쓰지 않는다.
+  succeeded() {
+    gh run list --branch develop --limit 1 --json headSha,status,conclusion "$@" |
+      jq -e --arg sha "$GITHUB_SHA" '.[0] | .headSha == $sha and .status == "completed" and .conclusion == "success"' >/dev/null
+  }
+  succeeded --workflow terraform-apply.yml
+  succeeded --workflow deploy.yml --event push
+  jq -e '
+    .Status == "Deployed" and (.Aliases.Items | sort) == ["khuhackhu.kr", "www.khuhackhu.kr"] and
+    (.ViewerCertificate | .SSLSupportMethod == "sni-only" and .MinimumProtocolVersion == "TLSv1.2_2021"
+      and (.ACMCertificateArn | startswith("arn:aws:acm:us-east-1:")))' <<<"$distribution" >/dev/null
+fi
+
+if [[ $mode != keep ]]; then
+  # 전환 중에는 두 출처의 PUT이 모두 필요하다. 복귀는 새 주소 장애 중에도 가능해야 한다.
+  aws s3api get-bucket-cors --bucket "$bucket" --output json |
+    jq -e --arg old "$default" --arg new "$apex" --arg mode "$mode" '
+      .CORSRules | length == 1 and (.[0] | .AllowedMethods == ["PUT"] and .AllowedHeaders == ["*"] and
+        ((.AllowedOrigins | sort) == ([$old, $new] | sort) or ($mode == "cloudfront" and .AllowedOrigins == [$old])))' >/dev/null
+
+  probe() {
+    local response
+    response=$(curl -qsS --max-time 15 --tlsv1.2 --tls-max 1.2 --output /dev/null --write-out '%{http_code} %{redirect_url}' "$1")
+    [[ $response == "$2" ]] || exit 1
+  }
+  target=$default
+  if [[ $mode == apex ]]; then
+    target=$apex
+    probe https://www.khuhackhu.kr/ "301 $apex/"
+    probe "$target/api/v1/users/me" "401 "
+  fi
+  probe "$target/" "200 "
+fi
+
+# 대기했거나 이전 커밋을 다시 실행한 경우 서버에 보내지 않는다.
+latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha)
+[[ $latest == "$GITHUB_SHA" ]] || exit 1
+printf '%s\n' "$default"

@@ -10,6 +10,13 @@ on:
   push:
     branches: [develop]
   workflow_dispatch:
+    inputs:
+      origin:
+        description: '주소 전환 전 infra/DOMAIN.md의 점검을 마친다'
+        type: choice
+        options: [keep, apex, cloudfront]
+        default: keep
+        required: true
 
 permissions:
   contents: read
@@ -30,6 +37,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
@@ -52,6 +60,9 @@ jobs:
           echo "ACCOUNT=$account" >> "$GITHUB_ENV"
           echo "IMAGE=$image" >> "$GITHUB_ENV"
       - name: 서버 반영
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ORIGIN_MODE: ${{ inputs.origin || 'keep' }}
         run: |
           lookup() {
             local v
@@ -69,24 +80,29 @@ jobs:
             echo "::error::실행 중인 hackhu-hp-app 인스턴스가 1대가 아닙니다."
             exit 1
           fi
-          domain=$(lookup cloudfront list-distributions \
-            --query "DistributionList.Items[?Comment=='hackhu-hp'] | [0].DomainName")
           key_id=$(lookup cloudfront list-public-keys \
             --query "PublicKeyList.Items[?Name=='hackhu-hp-gallery'] | [0].Id")
+          origin=$(bash infra/deploy/check-origin.sh "$ORIGIN_MODE" "hackhu-hp-uploads-$ACCOUNT") || {
+            echo "::error::주소 전환 조건 또는 최신 develop을 확인하지 못했습니다. infra/DOMAIN.md를 확인하세요."
+            exit 1
+          }
 
           # 인스턴스에 레포가 없어서 서버 쪽 파일을 명령에 실어 보낸다. 명령 내용은 plan 역할로도 읽히니 비밀값을 넣지 않는다.
           payload=$(tar -czf - -C infra/deploy compose.yaml deploy.sh | base64 -w0)
-          jq -n --arg p "$payload" \
-            --arg run "bash deploy.sh $IMAGE https://$domain $key_id hackhu-hp-uploads-$ACCOUNT" \
+          # 늦게 도착한 명령은 배포 파일을 풀기 전에 막는다.
+          jq -n --arg p "$payload" --arg n "$GITHUB_RUN_NUMBER" \
+            --arg run "bash deploy.sh $IMAGE $origin $key_id hackhu-hp-uploads-$ACCOUNT $ORIGIN_MODE $GITHUB_RUN_NUMBER" \
             '{commands: ["set -e", "mkdir -p -m 700 /opt/hackhu-hp", "cd /opt/hackhu-hp",
+                         "exec 9>.deploy.lock", "flock -n 9",
+                         "if test -f .deploy-run; then test \($n) -ge \"$(cat .deploy-run)\"; fi",
                          "echo \($p) | base64 -d | tar -xzf - --no-same-owner", $run],
               executionTimeout: ["1200"]}' > params.json
 
-          cid=$(aws ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript \
+          cid=$(aws ssm send-command --instance-ids "$instance" --document-name AWS-RunShellScript --timeout-seconds 60 \
             --comment "deploy ${GITHUB_SHA::7}" --parameters file://params.json \
             --query Command.CommandId --output text)
           status=Pending
-          for _ in $(seq 120); do
+          for _ in $(seq 130); do
             sleep 10
             status=$(aws ssm get-command-invocation --command-id "$cid" --instance-id "$instance" \
               --query Status --output text 2>/dev/null || echo Pending)
@@ -126,16 +142,16 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
           mask-aws-account-id: true
       - name: 올리기, 캐시 무효화
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/develop" --jq .object.sha) == "$GITHUB_SHA" ]] || exit 1
           account=$(aws sts get-caller-identity --query Account --output text)
           bucket="hackhu-hp-frontend-$account"
+          dist_id=$(aws cloudfront list-distributions --output json | jq -er '
+            [.DistributionList.Items[] | select(.Comment == "hackhu-hp")]
+            | select(length == 1) | .[0].Id | select(length > 0)')
           # 새 파일을 먼저 올리고 index.html을 마지막에 바꾼다. 브라우저가 옛 index.html을 붙잡지 않게 캐시하지 않는다.
           aws s3 sync frontend/dist "s3://$bucket" --delete --exclude index.html
           aws s3 cp frontend/dist/index.html "s3://$bucket/index.html" --cache-control no-cache
-          dist_id=$(aws cloudfront list-distributions \
-            --query "DistributionList.Items[?Comment=='hackhu-hp'] | [0].Id" --output text)
-          if [ -z "$dist_id" ] || [ "$dist_id" = None ]; then
-            echo "::error::CloudFront 배포를 찾지 못했습니다."
-            exit 1
-          fi
           aws cloudfront create-invalidation --distribution-id "$dist_id" --paths '/*' >/dev/null
