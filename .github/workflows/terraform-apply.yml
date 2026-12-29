@@ -4,7 +4,9 @@ name: Terraform apply
 #
 # apply 역할의 신뢰 정책이 develop에서 돈 이 파일의 잡만 받는다. 파일 이름을 바꾸면 infra/bootstrap도 고친다.
 # 잡에 environment를 걸면 OIDC 토큰의 sub가 바뀌어 역할을 받지 못한다.
-# 공개 레포라 로그를 누구나 본다. plan 전문은 찍지 않고 바뀌는 리소스 주소와 개수만 잡 요약에 남긴다.
+# 공개 레포라 로그를 누구나 본다. plan 전문은 찍지 않고 바뀌는 리소스 주소와 속성 이름만 잡 요약에 남긴다.
+# 요약을 만드는 jq는 .github/scripts/plan-summary.jq에 있다. 속성 "값"은 내지 않는다.
+# 이 워크플로는 develop 푸시에서만 도니까 체크아웃한 것이 이미 develop 것이다. plan 쪽은 아니라 따로 받는다.
 
 on:
   push:
@@ -52,13 +54,7 @@ jobs:
         run: |
           terraform init -input=false
           terraform plan -input=false -lock-timeout=10m -out=tfplan >/dev/null
-          terraform show -json tfplan | jq -r '
-            [.resource_changes[]? | select(.change.actions != ["no-op"])
-              | {a: (if (.change.actions | length) > 1 then "replace" else .change.actions[0] end), r: .address}] as $c
-            | if ($c | length) == 0 then "변경 없음"
-              else ($c | group_by(.a) | map("\(.[0].a) \(length)") | join(", ")) + "\n\n| 동작 | 리소스 |\n|---|---|\n"
-                + ($c | map("| \(.a) | `\(.r)` |") | join("\n"))
-              end' >> "$GITHUB_STEP_SUMMARY"
+          terraform show -json tfplan | jq -r -f "$GITHUB_WORKSPACE/.github/scripts/plan-summary.jq" >> "$GITHUB_STEP_SUMMARY"
       # 위에서 만든 plan만 적용한다. 그 사이 상태가 바뀌었으면 Terraform이 거부한다.
       - name: apply
         run: terraform apply -input=false -lock-timeout=10m tfplan
