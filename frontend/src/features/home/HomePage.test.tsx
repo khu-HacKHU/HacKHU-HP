@@ -33,13 +33,24 @@ test('활동을 선택하면 도판과 제목이 바뀌고 두 선택 영역이 
   const rail = within(screen.getByRole('group', { name: '네트워크 활동 선택' }))
   const picks = within(screen.getByRole('group', { name: '대표 활동 선택' }))
   const ctf = rail.getByRole('button', { name: 'CTF' })
+  expect(
+    screen.getByRole('button', { name: /^Pwnable 스터디\s*활동 보기/ }),
+  ).toBeDefined()
   fireEvent.click(ctf)
+  expect(
+    screen.getByRole('button', { name: /^대학 연합 CTF\s*활동 보기/ }),
+  ).toBeDefined()
   expect(screen.getByAltText('').getAttribute('src')).toBe(ctfPlate)
   expect(picks.getByRole('button', { pressed: true }).textContent).toContain(
     'CTF',
   )
   fireEvent.keyDown(ctf, { key: 'ArrowRight' })
-  expect(screen.getByText('main이 실행되기 전의 시간')).toBeDefined()
+  expect(
+    screen.getByRole('button', { name: /^세미나\s*활동 보기/ }),
+  ).toBeDefined()
+  expect(
+    screen.queryByText(/스택 프레임|두 가지 풀이 순서|main이 실행/),
+  ).toBeNull()
   expect(rail.getByRole('button', { pressed: true }).textContent).toBe('세미나')
   fireEvent.click(picks.getByRole('button', { name: /Pwnable/ }))
   expect(rail.getByRole('button', { pressed: true }).textContent).toBe(
