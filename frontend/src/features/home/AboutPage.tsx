@@ -2,7 +2,6 @@ import { useState, useRef } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../../lib/useAuth'
 import { ClubSeal } from './ClubSeal'
-import { GuideLibrary, GuideButton } from './GuideLibrary'
 import { activities, contacts, intro, join, type Contact } from './clubIntro'
 import s from './AboutPage.module.css'
 
@@ -99,7 +98,6 @@ function Join() {
 
 export function AboutPage() {
   const [active, select] = useState(0)
-  const [library, show] = useState<number | 'shelf' | null>(null)
   const photos = useRef<HTMLDivElement>(null)
   const activity = activities[active]
   return (
@@ -174,22 +172,6 @@ export function AboutPage() {
             </div>
           </div>
         </section>
-        <section className={s.links} aria-label="활동 관련 자료">
-          <div className={s.head}>
-            <h3>함께 읽는 자료</h3>
-            <button className={s.all} onClick={() => show('shelf')}>
-              공개 자료 미리보기
-            </button>
-          </div>
-          <div className={s.picks} key={active}>
-            {activity.books.map((id) => (
-              <GuideButton key={id} id={id} mini onRead={show} />
-            ))}
-          </div>
-          <Link className={s.all} to="/archive">
-            자료게시판으로 이동 ↗
-          </Link>
-        </section>
         <Join />
       </div>
       <footer>
@@ -200,9 +182,6 @@ export function AboutPage() {
           <Jump id="main">맨 위로</Jump>
         </div>
       </footer>
-      {library !== null && (
-        <GuideLibrary initial={library} onClose={() => show(null)} />
-      )}
     </div>
   )
 }

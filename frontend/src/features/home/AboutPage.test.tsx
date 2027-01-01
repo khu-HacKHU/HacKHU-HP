@@ -3,7 +3,6 @@ import { MemoryRouter } from 'react-router'
 import { test, vi, expect } from 'vitest'
 import { AboutPage, ContactLink } from './AboutPage'
 import { activities, contacts, intro, join } from './clubIntro'
-import { GuideLibrary } from './GuideLibrary'
 
 const auth = vi.hoisted(() => ({
   session: null as object | null,
@@ -93,7 +92,7 @@ test('공개 소개 문구와 모든 연락처에 개인 휴대전화 번호가 
   expect(hasMobile(container.textContent)).toBe(false)
 })
 
-test('활동을 키보드로 바꾸면 설명과 공개 자료가 같이 바뀐다', () => {
+test('활동을 키보드로 바꾸면 활동 설명이 바뀐다', () => {
   renderAbout()
   const panel = within(screen.getByRole('group', { name: '활동 선택' }))
   const active = panel.getByRole('button', { pressed: true })
@@ -103,21 +102,22 @@ test('활동을 키보드로 바꾸면 설명과 공개 자료가 같이 바뀐�
     '대학 연합 CTF',
   )
   expect(screen.getByText('대회가 끝나고 남는 것')).toBeDefined()
-  expect(
-    screen.getByRole('button', { name: /^CTF 팀 운영\s+핸드북$/ }),
-  ).toBeDefined()
-  expect(
-    screen.queryByRole('button', { name: /^메모리와\s+스택 프레임$/ }),
-  ).toBeNull()
+  expect(document.activeElement).toBe(
+    panel.getByRole('button', { pressed: true }),
+  )
 })
+
+test('활동 소개에 예시 자료나 미리보기 링크를 표시하지 않는다', () => {
+  const { container } = renderAbout()
+  expect(screen.queryByRole('region', { name: '활동 관련 자료' })).toBeNull()
+  expect(screen.queryByText('공개 자료 미리보기')).toBeNull()
+  expect(container.querySelector('a[href^="/about-guides/"]')).toBeNull()
+})
+
 test('수상 정보가 없으면 예시 수상 내역이나 참가 순위를 표시하지 않는다', () => {
   renderAbout()
   expect(screen.queryByRole('region', { name: '해쿠의 기록' })).toBeNull()
   expect(screen.queryByText('예시')).toBeNull()
-  expect(screen.getByText(/자료게시판으로 이동/).getAttribute('href')).toBe(
-    '/archive',
-  )
-  expect(screen.getByText('공개 자료 미리보기')).toBeDefined()
 })
 test.each([
   [false, false, true],
@@ -134,28 +134,3 @@ test.each([
     expect(container.querySelector('a[href="/notice"]')).toBeTruthy()
   },
 )
-
-test('자료 쪽을 넘기면 누른 버튼 대신 반대쪽 버튼이, PDF 링크는 그대로 포커스를 가진다', () => {
-  HTMLDialogElement.prototype.showModal ??= function () {
-    this.open = true
-  }
-  HTMLDialogElement.prototype.close ??= function () {
-    this.open = false
-  }
-  render(
-    <MemoryRouter>
-      <GuideLibrary initial={0} onClose={() => {}} />
-    </MemoryRouter>,
-  )
-  const next = screen.getByRole('button', { name: '다음 쪽' })
-  next.focus()
-  fireEvent.click(next)
-  const previous = screen.getByRole('button', { name: '이전 쪽' })
-  expect(document.activeElement).toBe(previous)
-
-  const pdf = screen.getByRole('link', { name: /PDF 받기/ })
-  pdf.focus()
-  fireEvent.keyDown(pdf, { key: 'ArrowLeft' })
-  expect(screen.getByText('1 / 2')).toBeDefined()
-  expect(document.activeElement).toBe(pdf)
-})
