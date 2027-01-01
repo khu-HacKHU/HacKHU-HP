@@ -97,11 +97,21 @@ test('활동을 키보드로 바꾸면 활동 설명이 바뀐다', () => {
   const panel = within(screen.getByRole('group', { name: '활동 선택' }))
   const active = panel.getByRole('button', { pressed: true })
   expect(active.textContent).toBe('포너블 스터디')
-  fireEvent.keyDown(active, { key: 'ArrowLeft' })
+  expect(screen.queryByText(/매주|정기 스터디|디버거|나란히 놓고/)).toBeNull()
+  fireEvent.keyDown(active, { key: 'ArrowRight' })
+  expect(screen.getByText('CTF 문제 출제')).toBeDefined()
+  expect(screen.queryByText(/다른 팀원이/)).toBeNull()
+  fireEvent.keyDown(panel.getByRole('button', { pressed: true }), {
+    key: 'ArrowLeft',
+  })
+  fireEvent.keyDown(active, {
+    key: 'ArrowLeft',
+  })
+  expect(screen.queryByText(/라이트업|CTF를 엽니다/)).toBeNull()
   expect(panel.getByRole('button', { pressed: true }).textContent).toBe(
     '대학 연합 CTF',
   )
-  expect(screen.getByText('대회가 끝나고 남는 것')).toBeDefined()
+  expect(screen.getByText('다른 대학 동아리와의 교류전')).toBeDefined()
   expect(document.activeElement).toBe(
     panel.getByRole('button', { pressed: true }),
   )

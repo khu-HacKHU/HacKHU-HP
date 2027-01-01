@@ -18,32 +18,26 @@ const activities = [
   {
     name: 'Pwnable',
     label: 'Pwnable 스터디',
-    topic: '스택 프레임',
-    title: '함수가 끝나면 스택은 어떻게 달라질까?',
     picture: stack,
     alt: '층별로 펼친 메모리 구조',
     tone: s.study,
-    text: '함수를 호출하기 전과 돌아온 뒤의 메모리를 나란히 그려 봅니다. 같은 함수를 두 번 호출하면 지역 변수는 어디에 놓일까요? 디버거로 실행 순서를 따라가며 그림과 실제 동작을 비교합니다.',
+    text: '포너블 스터디에서는 보안의 기초부터 함께 공부합니다.',
   },
   {
     name: 'CTF',
     label: '대학 연합 CTF',
-    topic: '팀 회고',
-    title: '한 문제, 두 가지 풀이 순서',
     picture: paths,
     alt: '두 갈래로 나뉘었다 만나는 경로',
     tone: s.ctf,
-    text: '다른 대학 동아리와 함께하는 CTF에서는 팀별로 보안 문제를 풉니다. 대회가 끝나면 첫 단서와 생각을 바꾼 지점을 짚어 보며 같은 문제에 서로 어떻게 접근했는지 나눕니다.',
+    text: '다른 대학 동아리와 보안 문제를 풀며 교류하는 대회입니다.',
   },
   {
     name: '세미나',
     label: '세미나',
-    topic: '프로그램의 시작',
-    title: 'main이 실행되기 전의 시간',
     picture: signal,
     alt: '시간에 따라 변하는 신호',
     tone: s.seminar,
-    text: 'C 프로그램에서 가장 먼저 만나는 함수는 main입니다. 프로그램을 실행한 순간부터 main에 도착할 때까지 무슨 일이 일어날까요? 프로그램이 준비되는 과정을 시간순으로 살펴봅니다.',
+    text: '정보보안을 주제로 한 발표를 듣는 자리입니다.',
   },
 ]
 
@@ -170,7 +164,7 @@ export function Activities({
         ) : (
           <>
             <span aria-hidden="true">0{i + 1}</span>
-            {a.label} · {a.topic}
+            {a.label}
           </>
         )}
       </button>
@@ -204,9 +198,9 @@ export function Activities({
       <div className={s.news}>
         <section aria-labelledby="activity-title">
           <div className={s.head}>
-            <h2 id="activity-title">스터디 주제</h2>
+            <h2 id="activity-title">동아리 활동</h2>
             <button onClick={() => setView('list')}>
-              주제 전체 <span aria-hidden="true">→</span>
+              활동 전체 <span aria-hidden="true">→</span>
             </button>
           </div>
           <button
@@ -219,8 +213,7 @@ export function Activities({
           >
             <img src={activity.picture} alt="" width="400" height="300" />
             <span key={activity.name} className={activity.tone}>
-              <small>{activity.label}</small>
-              <strong aria-live="polite">{activity.title}</strong>
+              <strong aria-live="polite">{activity.label}</strong>
               <span>활동 보기　→</span>
             </span>
           </button>
@@ -239,7 +232,7 @@ export function Activities({
         >
           <div className={s.head}>
             <h2 id="activity-dialog">
-              {view === 'list' ? '스터디 주제' : detail.title}
+              {view === 'list' ? '동아리 활동' : detail.label}
             </h2>
             <button aria-label="닫기" onClick={() => dialog.current?.close()}>
               ×
@@ -256,7 +249,7 @@ export function Activities({
                   setView('fromList')
                 }}
               >
-                {a.title}
+                {a.label}
               </button>
             ))
           ) : (
