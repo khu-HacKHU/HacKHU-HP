@@ -115,7 +115,7 @@ test('활동을 키보드로 바꾸면 활동 설명이 바뀐다', () => {
   expect(panel.getByRole('button', { pressed: true }).textContent).toBe(
     '대학 연합 CTF',
   )
-  expect(screen.getByText('다섯 대학이 함께 여는 대회')).toBeDefined()
+  expect(screen.getByText('5개 대학이 준비하는 HAWSH CTF')).toBeDefined()
   expect(document.activeElement).toBe(
     panel.getByRole('button', { pressed: true }),
   )

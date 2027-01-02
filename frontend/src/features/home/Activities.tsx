@@ -22,7 +22,10 @@ const activities = [
     picture: stack,
     alt: '층별로 펼친 메모리 구조',
     tone: s.study,
-    text: '시스템 해킹·리버싱과 웹 해킹을 기초부터 함께 공부합니다.',
+    text: [
+      '시스템 해킹·리버싱과 웹 해킹을 공부합니다.',
+      '컴퓨터 구조와 메모리 같은 기초부터 시작합니다. 처음이어도 괜찮습니다.',
+    ],
     notice: /스터디|포너블|pwnable|리버싱|웹\s?해킹/i,
   },
   {
@@ -31,7 +34,10 @@ const activities = [
     picture: paths,
     alt: '두 갈래로 나뉘었다 만나는 경로',
     tone: s.team,
-    text: '학기 단위로 팀을 꾸려 결과물을 만듭니다. 이 홈페이지도 부원들이 직접 만들었습니다.',
+    text: [
+      '학기마다 팀을 나눠 프로젝트를 합니다.',
+      '이 홈페이지도 팀 프로젝트로 만들었습니다. 다른 팀은 CWE 데이터셋과 연합 CTF를 맡았습니다.',
+    ],
     notice: /프로젝트/,
     repo: siteRepo,
   },
@@ -41,7 +47,10 @@ const activities = [
     picture: signal,
     alt: '시간에 따라 변하는 신호',
     tone: s.ctf,
-    text: '5개 대학 보안 동아리가 함께 HAWSH CTF를 준비하고 있습니다.',
+    text: [
+      '5개 대학 보안 동아리가 함께 HAWSH CTF를 준비하고 있습니다.',
+      'CTF는 보안 문제를 풀어 숨겨진 답을 찾는 대회입니다.',
+    ],
     notice: /CTF|대회/i,
   },
 ]
@@ -268,7 +277,9 @@ export function Activities({
                 width="400"
                 height="300"
               />
-              <p>{detail.text}</p>
+              {detail.text.map((text) => (
+                <p key={text}>{text}</p>
+              ))}
               {detail.repo && (
                 <a
                   className={s.noticeRow}

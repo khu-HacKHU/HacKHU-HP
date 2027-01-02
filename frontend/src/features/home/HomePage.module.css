@@ -344,6 +344,8 @@
 }
 .dialog img {
   margin-top: var(--space-4);
+  aspect-ratio: 8 / 5;
+  object-fit: cover;
 }
 .noticeList {
   margin: 0;
