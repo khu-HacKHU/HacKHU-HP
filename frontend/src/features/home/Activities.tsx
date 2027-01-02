@@ -9,6 +9,7 @@ import { NoticePoster } from '../../components/NoticePoster'
 import type { RecentNotice } from './types'
 import { Link } from 'react-router'
 import { createNetwork } from './network'
+import { siteRepo } from './clubIntro'
 import stack from './assets/plate0.svg'
 import paths from './assets/plate1.svg'
 import signal from './assets/plate2.svg'
@@ -16,28 +17,41 @@ import s from './HomePage.module.css'
 
 const activities = [
   {
-    name: 'Pwnable',
-    label: 'Pwnable 스터디',
+    name: '스터디',
+    label: '기초 스터디',
     picture: stack,
     alt: '층별로 펼친 메모리 구조',
     tone: s.study,
-    text: '포너블 스터디에서는 보안의 기초부터 함께 공부합니다.',
+    text: [
+      '시스템 해킹·리버싱과 웹 해킹을 공부합니다.',
+      '컴퓨터 구조와 메모리 같은 기초부터 시작합니다. 처음이어도 괜찮습니다.',
+    ],
+    notice: /스터디|포너블|pwnable|리버싱|웹\s?해킹/i,
+  },
+  {
+    name: '프로젝트',
+    label: '팀 프로젝트',
+    picture: paths,
+    alt: '두 갈래로 나뉘었다 만나는 경로',
+    tone: s.team,
+    text: [
+      '학기마다 팀을 나눠 프로젝트를 합니다.',
+      '이 홈페이지도 팀 프로젝트로 만들었습니다. 다른 팀은 CWE 데이터셋과 연합 CTF를 맡았습니다.',
+    ],
+    notice: /프로젝트/,
+    repo: siteRepo,
   },
   {
     name: 'CTF',
     label: '대학 연합 CTF',
-    picture: paths,
-    alt: '두 갈래로 나뉘었다 만나는 경로',
-    tone: s.ctf,
-    text: '다른 대학 동아리와 보안 문제를 풀며 교류하는 대회입니다.',
-  },
-  {
-    name: '세미나',
-    label: '세미나',
     picture: signal,
     alt: '시간에 따라 변하는 신호',
-    tone: s.seminar,
-    text: '정보보안을 주제로 한 발표를 듣는 자리입니다.',
+    tone: s.ctf,
+    text: [
+      '5개 대학 보안 동아리가 함께 HAWSH CTF를 준비하고 있습니다.',
+      'CTF는 보안 문제를 풀어 숨겨진 답을 찾는 대회입니다.',
+    ],
+    notice: /CTF|대회/i,
   },
 ]
 
@@ -113,9 +127,7 @@ export function Activities({
   const index = preview ?? selected
   const activity = activities[index]
   const detail = activities[selected]
-  const related = notices.find((n) =>
-    [/포너블|pwnable/i, /CTF|대회/i, /세미나|발표/][selected].test(n.title),
-  )
+  const related = notices.find((n) => detail.notice.test(n.title))
   useEffect(() => {
     if (!view) return
     const el = dialog.current
@@ -185,7 +197,7 @@ export function Activities({
               />
             </h1>
             <p>경희대학교 정보보안 동아리</p>
-            <p>Pwnable 스터디와 대학 연합 CTF</p>
+            <p>기초 스터디, 팀 프로젝트, 대학 연합 CTF</p>
             <Link to="/about">
               동아리 소개 <span aria-hidden="true">→</span>
             </Link>
@@ -265,7 +277,19 @@ export function Activities({
                 width="400"
                 height="300"
               />
-              <p>{detail.text}</p>
+              {detail.text.map((text) => (
+                <p key={text}>{text}</p>
+              ))}
+              {detail.repo && (
+                <a
+                  className={s.noticeRow}
+                  href={detail.repo}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  GitHub에서 코드 보기 <span aria-hidden="true">↗</span>
+                </a>
+              )}
               {related && (
                 <NoticePoster
                   notice={related}

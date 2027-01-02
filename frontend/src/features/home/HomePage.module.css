@@ -190,11 +190,11 @@
 .study {
   --tone: var(--study);
 }
+.team {
+  --tone: var(--seminar);
+}
 .ctf {
   --tone: var(--ctf);
-}
-.seminar {
-  --tone: var(--seminar);
 }
 .rail button,
 .picks button {
@@ -344,6 +344,8 @@
 }
 .dialog img {
   margin-top: var(--space-4);
+  aspect-ratio: 8 / 5;
+  object-fit: cover;
 }
 .noticeList {
   margin: 0;
