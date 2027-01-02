@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
+import { ApiError } from '../../lib/api'
 import { Community } from './Community'
 import { changeReply, fetchReplies, reply } from './memberApi'
 
@@ -18,6 +19,7 @@ vi.mock('./memberApi', async (load) => ({
   changeReply: vi.fn(),
 }))
 
+const invalidReply = new ApiError(400, 'INVALID_INPUT', '등록 실패')
 const createdAt = '2026-11-07T09:30:00Z'
 const row = {
   id: 2,
@@ -98,7 +100,7 @@ test.each(['', '다음 답글'])(
 )
 
 test('등록 실패 시 작성 중인 답글을 보존한다', async () => {
-  vi.mocked(reply).mockRejectedValueOnce(new Error('등록 실패'))
+  vi.mocked(reply).mockRejectedValueOnce(invalidReply)
   const input = await openThread()
   fireEvent.change(input, { target: { value: '원문' } })
   fireEvent.click(screen.getByText('등록 ↑'))
@@ -136,7 +138,9 @@ test.each(['등록', '수정'])(
 
     const editing = action === '수정'
     const request = editing ? changeReply : reply
-    vi.mocked(request).mockRejectedValueOnce(new Error('요청 실패'))
+    vi.mocked(request).mockRejectedValueOnce(
+      new ApiError(403, 'FORBIDDEN', '요청 실패'),
+    )
     if (editing) fireEvent.click(screen.getByText('답글 수정'))
     const input = editing
       ? screen.getByLabelText<HTMLInputElement>('답글 수정')
@@ -162,7 +166,7 @@ test('목록 재시도에 성공하면 조회 오류만 사라진다', async () 
   vi.mocked(fetchReplies).mockRejectedValueOnce(new Error('조회 실패'))
   vi.mocked(reply)
     .mockResolvedValueOnce(row)
-    .mockRejectedValueOnce(new Error('등록 실패'))
+    .mockRejectedValueOnce(invalidReply)
   const submit = screen.getByText('등록 ↑')
   fireEvent.change(input, { target: { value: '첫 답글' } })
   fireEvent.click(submit)
@@ -179,7 +183,7 @@ test.each(['취소', '저장', '저장 실패 후 취소'])(
   '다른 답글을 수정하다 %s해도 등록 실패 안내와 초안이 남는다',
   async (action) => {
     const draft = await openThread()
-    vi.mocked(reply).mockRejectedValueOnce(new Error('등록 실패'))
+    vi.mocked(reply).mockRejectedValueOnce(invalidReply)
     fireEvent.change(draft, { target: { value: '미등록 답글' } })
     fireEvent.click(screen.getByText('등록 ↑'))
     await screen.findByText('등록 실패')
@@ -289,7 +293,7 @@ test('접힌 동안 등록에 성공하면 보낸 초안을 비운다', async ()
 
 test('접힌 동안 등록 실패 시 초안과 안내가 남고 재시도할 수 있다', async () => {
   const { toggle, fail } = await startPendingReply()
-  await act(async () => fail(new Error('등록 실패')))
+  await act(async () => fail(invalidReply))
   toggle()
   await screen.findByText(row.content)
   expect(screen.getByRole('alert').textContent).toBe('등록 실패')
@@ -481,4 +485,132 @@ test('저장 전 목록에서 빠진 답글은 다시 조회되면 편집 초안
   expect(screen.getByLabelText<HTMLInputElement>('답글 수정').value).toBe(
     '작성 중',
   )
+})
+
+test('저장 직후 응답이 끊겨도 같은 초안을 확인 없이 다시 등록하지 않는다', async () => {
+  const api = await vi.importActual<typeof import('./memberApi')>('./memberApi')
+  const saved: (typeof row)[] = []
+  const input = await openThread()
+  vi.mocked(reply).mockImplementation(api.reply)
+  vi.mocked(fetchReplies).mockImplementation(api.fetchReplies)
+  const transport = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (_, init) => {
+      if (init?.method === 'POST') {
+        const { content } = JSON.parse(String(init.body))
+        saved.push({ ...row, id: saved.length + 3, content })
+        if (saved.length === 1) throw new TypeError('응답 끊김')
+        return Response.json(saved.at(-1), { status: 201 })
+      }
+      return Response.json([row, ...saved])
+    })
+  try {
+    fireEvent.change(input, { target: { value: '전송할 답글' } })
+    fireEvent.click(screen.getByText('등록 ↑'))
+    await screen.findByRole('alert')
+    expect(saved).toHaveLength(1)
+    expect(input.value).toBe('전송할 답글')
+    fireEvent.click(screen.getByText('등록 ↑'))
+    expect(saved).toHaveLength(1)
+    fireEvent.submit(input.form!)
+    expect(saved).toHaveLength(1)
+    await screen.findByText('전송할 답글')
+    expect(input.value).toBe('전송할 답글')
+    fireEvent.click(screen.getByText('목록 확인 후 다시 등록'))
+    await waitFor(() => expect(input.value).toBe(''))
+    expect(saved.map((r) => r.content)).toEqual(['전송할 답글', '전송할 답글'])
+  } finally {
+    transport.mockRestore()
+    vi.mocked(reply).mockReset()
+    vi.mocked(fetchReplies).mockReset()
+  }
+})
+
+test('접힌 글의 조회 실패와 늦은 응답이 재등록을 허용하거나 편집을 지우지 않는다', async () => {
+  const { toggle, fail } = await startPendingReply(true)
+  await act(async () => fail(new ApiError(503, 'UNKNOWN', '')))
+  const other = screen.getByLabelText<HTMLInputElement>('답글')
+  fireEvent.change(other, { target: { value: '다른 글' } })
+  vi.mocked(reply).mockResolvedValueOnce(row)
+  fireEvent.click(screen.getByText('등록 ↑'))
+  await waitFor(() => expect(other.value).toBe(''))
+  expect(reply).toHaveBeenLastCalledWith(2, '다른 글')
+
+  let finish!: (rows: (typeof row)[]) => void
+  vi.mocked(fetchReplies).mockReturnValueOnce(
+    new Promise((resolve) => {
+      finish = resolve
+    }),
+  )
+  toggle()
+  const first = within(screen.getAllByRole('article')[0])
+  const resend = () =>
+    first.getByText<HTMLButtonElement>('목록 확인 후 다시 등록')
+  expect(resend().disabled).toBe(true)
+  toggle()
+  vi.mocked(fetchReplies).mockRejectedValueOnce(new Error('조회 실패'))
+  toggle()
+  await first.findByText('조회 실패')
+  await act(async () => finish([otherReply]))
+  expect(resend().disabled).toBe(true)
+  expect(first.queryByText(otherReply.content)).toBeNull()
+  fireEvent.click(first.getByText('답글 수정'))
+  fireEvent.change(first.getByLabelText('답글 수정'), {
+    target: { value: '편집 중' },
+  })
+  fireEvent.click(first.getByText('다시 시도'))
+  await waitFor(() => expect(first.queryByText('조회 실패')).toBeNull())
+  expect(first.getByDisplayValue('편집 중')).toBeTruthy()
+  expect(resend().disabled).toBe(true)
+  fireEvent.click(first.getByText('취소'))
+  await waitFor(() => expect(resend().disabled).toBe(false))
+  expect(first.getByDisplayValue('전송할 답글')).toBeTruthy()
+  expect(first.getByText<HTMLButtonElement>('등록 ↑').disabled).toBe(true)
+  expect(reply).toHaveBeenCalledTimes(2)
+  vi.mocked(reply).mockRejectedValueOnce(new TypeError())
+  fireEvent.click(resend())
+  await waitFor(() => expect(resend().disabled).toBe(false))
+  fireEvent.click(first.getByText('답글 새로고침'))
+  await waitFor(() => expect(resend().disabled).toBe(false))
+  fireEvent.click(first.getByText('등록 ↑'))
+  expect(reply).toHaveBeenCalledTimes(3)
+  vi.mocked(reply).mockResolvedValueOnce(row)
+  fireEvent.click(resend())
+  await waitFor(() => expect(first.queryByRole('alert')).toBeNull())
+  expect(reply).toHaveBeenLastCalledWith(1, '전송할 답글')
+})
+
+test('늦은 등록 오류가 같은 문구로 다시 쓴 새 초안을 잠그지 않는다', async () => {
+  const { toggle, fail } = await startPendingReply()
+  toggle()
+  const input = screen.getByLabelText<HTMLInputElement>('답글')
+  fireEvent.change(input, { target: { value: '' } })
+  fireEvent.change(input, { target: { value: '전송할 답글' } })
+  await act(async () => fail(new SyntaxError('JSON')))
+  expect(screen.getByRole('alert').textContent).toContain('등록 여부')
+  expect(input.value).toBe('전송할 답글')
+  vi.mocked(reply).mockResolvedValueOnce(row)
+  fireEvent.click(screen.getByText('등록 ↑'))
+  await waitFor(() => expect(input.value).toBe(''))
+  expect(reply).toHaveBeenCalledTimes(2)
+})
+
+test('답글 수가 갱신되지 않아도 50개 뒤의 답글을 확인할 수 있다', async () => {
+  const input = await openThread()
+  const page = Array.from({ length: 50 }, (_, i) => ({ ...row, id: i + 1 }))
+  vi.mocked(fetchReplies)
+    .mockResolvedValueOnce([...page])
+    .mockResolvedValueOnce([...page])
+    .mockResolvedValueOnce([{ ...row, id: 51, content: '마지막 답글' }])
+  vi.mocked(reply).mockRejectedValueOnce(new ApiError(408, 'UNKNOWN', ''))
+  fireEvent.change(input, { target: { value: '마지막 답글' } })
+  fireEvent.click(screen.getByText('등록 ↑'))
+  const more = await screen.findByText('답글 더 보기')
+  const resend = screen.getByText<HTMLButtonElement>('목록 확인 후 다시 등록')
+  expect(resend.disabled).toBe(true)
+  fireEvent.click(more)
+  await screen.findByText('마지막 답글')
+  expect(fetchReplies).toHaveBeenLastCalledWith(1, 50)
+  expect(resend.disabled).toBe(false)
+  expect(input.value).toBe('마지막 답글')
 })
