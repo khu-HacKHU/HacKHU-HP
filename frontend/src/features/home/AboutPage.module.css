@@ -200,7 +200,7 @@
     inset: 0;
   }
   .pic {
-    background: center/cover url(./assets/about-study.jpg);
+    background: 50% 15% / cover url(./assets/about-study.jpg);
     transition:
       filter 0.5s,
       transform 1s var(--ease);
@@ -212,9 +212,11 @@
   }
   .photos button:nth-child(2) .pic {
     background-image: url(./assets/about-team.jpg);
+    background-position: 80% 40%;
   }
   .photos button:nth-child(3) .pic {
     background-image: url(./assets/about-ctf.jpg);
+    background-position: 85% 30%;
   }
   .photos button[aria-pressed='true'] .pic,
   .photos button:hover .pic {
