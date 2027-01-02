@@ -200,7 +200,7 @@
     inset: 0;
   }
   .pic {
-    background: 50% 15% / cover url(./assets/about-study.jpg);
+    background: 65% 42% / cover url(./assets/about-study.jpg);
     transition:
       filter 0.5s,
       transform 1s var(--ease);
