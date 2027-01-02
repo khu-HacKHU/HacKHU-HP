@@ -254,14 +254,34 @@ export function Library({
   )
   const [spines, view] = useState(false)
   const [current, select] = useState<{
-    item: Item
+    id: number
     origin: HTMLElement
   } | null>(null)
-  const item =
-    current && (items.find((n) => n.id === current.item.id) ?? current.item)
-  const start = (item: Item, origin: HTMLElement) => select({ item, origin })
+  const item = current && items.find((n) => n.id === current.id)
+  // 새 목록에서 빠진 자료를 이전 본문으로 다시 편집하지 않는다.
+  if (current && !item) select(null)
+  const library = useRef<HTMLElement>(null)
+  const previousOrigin = useRef<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    const origin = previousOrigin.current
+    previousOrigin.current = current?.origin ?? null
+    // 상세와 표지가 함께 사라져 브라우저가 초점을 복원하지 못한 경우만 처리한다.
+    if (
+      current ||
+      !origin ||
+      origin.isConnected ||
+      document.activeElement !== document.body
+    )
+      return
+    library.current
+      ?.closest('[data-member-board]')
+      ?.querySelector<HTMLInputElement>('input[type="search"]')
+      ?.focus()
+  }, [current])
+  const start = (item: Item, origin: HTMLElement) =>
+    select({ id: item.id, origin })
   return (
-    <section className={s.library} aria-label="디지털 서가">
+    <section ref={library} className={s.library} aria-label="디지털 서가">
       <div className={s.tools}>
         {children}
         <div className={s.switch}>

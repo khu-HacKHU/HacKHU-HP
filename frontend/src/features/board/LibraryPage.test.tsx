@@ -158,3 +158,37 @@ test('일반 다운로드 오류는 상세 재조회 없이 안내한다', async
   expect(archiveDetail).toHaveBeenCalledTimes(1)
   expect(button.isConnected).toBe(true)
 })
+
+test('검색어를 되돌려도 새 목록을 받기 전에는 이전 자료를 수정할 수 없다', async () => {
+  await openBook()
+  fireEvent.click(screen.getByLabelText('닫기'))
+  const search = screen.getByRole('searchbox')
+  fireEvent.change(search, { target: { value: '문서' } })
+  fireEvent.change(search, { target: { value: '' } })
+  vi.mocked(archiveDetail).mockResolvedValueOnce({
+    ...detail,
+    content: '새 본문',
+  })
+  fireEvent.click(screen.getByText(detail.title))
+  expect(screen.getByText<HTMLButtonElement>('수정').disabled).toBe(true)
+  await screen.findByText('아직 글이 없습니다.')
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test.each(['닫기', '자료 올리기'])(
+  '목록에서 열린 자료가 빠지면 유실된 초점만 검색창으로 옮긴다 (기존 초점 %s)',
+  async (name) => {
+    await openBook()
+    fireEvent.click(screen.getByLabelText('닫기'))
+    const search = screen.getByRole('searchbox')
+    fireEvent.change(search, { target: { value: '다른 검색' } })
+    vi.mocked(archiveDetail).mockResolvedValueOnce(detail)
+    fireEvent.click(screen.getByText(detail.title))
+    const target = screen.getByRole('button', { name })
+    target.focus()
+    expect(document.activeElement).toBe(target)
+    await screen.findByText('검색 결과가 없습니다.')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.activeElement).toBe(name === '닫기' ? search : target)
+  },
+)

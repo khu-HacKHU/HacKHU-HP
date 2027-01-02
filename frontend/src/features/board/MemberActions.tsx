@@ -28,7 +28,9 @@ export function Manage({ item, actions }: { item: Item; actions: Actions }) {
   if (!actions.can(item.authorId)) return null
   return (
     <div className={s.manage}>
-      <button onClick={() => actions.edit(item)}>수정</button>
+      <button disabled={actions.busy} onClick={() => actions.edit(item)}>
+        수정
+      </button>
       <button onClick={() => actions.remove(item)}>삭제</button>
     </div>
   )

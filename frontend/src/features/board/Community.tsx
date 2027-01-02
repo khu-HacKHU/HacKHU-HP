@@ -290,16 +290,43 @@ function Post({
 
 export function Community({
   items,
+  hasData = true,
   actions,
   children,
   jump,
   focused,
 }: {
   items: Item[]
+  hasData?: boolean
   actions: Actions
   children: React.ReactNode
   jump: (id: number) => void
   focused: boolean
+}) {
+  return (
+    <div className={s.layout}>
+      <section aria-label="피드">
+        {children}
+        {items.map((item) => (
+          <Post
+            key={`${item.id}-${focused}`}
+            item={item}
+            actions={actions}
+            focus={focused}
+          />
+        ))}
+      </section>
+      {hasData && <Sidebar items={items} jump={jump} />}
+    </div>
+  )
+}
+
+function Sidebar({
+  items,
+  jump,
+}: {
+  items: Item[]
+  jump: (id: number) => void
 }) {
   const [latest, set] = useState<Reply[]>([])
   useEffect(() => {
@@ -317,52 +344,39 @@ export function Community({
   }, [items])
   const pick = items.find((n) => /모임|합평회|모집/.test(n.title)) ?? items[0]
   return (
-    <div className={s.layout}>
-      <section aria-label="피드">
-        {children}
-        {items.map((item) => (
-          <Post
-            key={`${item.id}-${focused}`}
-            item={item}
-            actions={actions}
-            focus={focused}
-          />
-        ))}
-      </section>
-      <aside>
-        {pick && (
-          <button
-            data-cover="0"
-            className={s.feature}
-            onClick={() => jump(pick.id)}
-          >
-            <span>함께 읽기　/　{pick.name ?? '탈퇴한 부원'}</span>
-            <b>{pick.title}</b>
-            <Icon name="arrow" />
-          </button>
-        )}
-        {latest.length > 0 && (
-          <>
-            <h2>최근 답글</h2>
-            <div className={s.jumps}>
-              {latest.map((r) => (
-                <button
-                  className={s.jump}
-                  key={r.id}
-                  onClick={() => jump(r.postId)}
-                >
-                  <span>{r.content}</span>
-                  <small>
-                    {r.name ?? '탈퇴한 부원'} ·{' '}
-                    {items.find((i) => i.id === r.postId)?.title ??
-                      toDateText(r.createdAt)}
-                  </small>
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </aside>
-    </div>
+    <aside>
+      {pick && (
+        <button
+          data-cover="0"
+          className={s.feature}
+          onClick={() => jump(pick.id)}
+        >
+          <span>함께 읽기　/　{pick.name ?? '탈퇴한 부원'}</span>
+          <b>{pick.title}</b>
+          <Icon name="arrow" />
+        </button>
+      )}
+      {latest.length > 0 && (
+        <>
+          <h2>최근 답글</h2>
+          <div className={s.jumps}>
+            {latest.map((r) => (
+              <button
+                className={s.jump}
+                key={r.id}
+                onClick={() => jump(r.postId)}
+              >
+                <span>{r.content}</span>
+                <small>
+                  {r.name ?? '탈퇴한 부원'} ·{' '}
+                  {items.find((i) => i.id === r.postId)?.title ??
+                    toDateText(r.createdAt)}
+                </small>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </aside>
   )
 }
