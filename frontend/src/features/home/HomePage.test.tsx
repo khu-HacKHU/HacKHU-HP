@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import ctfPlate from './assets/plate1.svg'
+import ctfPlate from './assets/plate2.svg'
 import { HomePage } from './HomePage'
 import { fetchRecentAlbums } from './api'
 import { fetchRecentNotices } from './notices'
@@ -34,7 +34,7 @@ test('활동을 선택하면 도판과 제목이 바뀌고 두 선택 영역이 
   const picks = within(screen.getByRole('group', { name: '대표 활동 선택' }))
   const ctf = rail.getByRole('button', { name: 'CTF' })
   expect(
-    screen.getByRole('button', { name: /^Pwnable 스터디\s*활동 보기/ }),
+    screen.getByRole('button', { name: /^기초 스터디\s*활동 보기/ }),
   ).toBeDefined()
   fireEvent.click(ctf)
   expect(
@@ -44,18 +44,18 @@ test('활동을 선택하면 도판과 제목이 바뀌고 두 선택 영역이 
   expect(picks.getByRole('button', { pressed: true }).textContent).toContain(
     'CTF',
   )
-  fireEvent.keyDown(ctf, { key: 'ArrowRight' })
+  fireEvent.keyDown(ctf, { key: 'ArrowLeft' })
   expect(
-    screen.getByRole('button', { name: /^세미나\s*활동 보기/ }),
+    screen.getByRole('button', { name: /^팀 프로젝트\s*활동 보기/ }),
   ).toBeDefined()
   expect(
     screen.queryByText(/스택 프레임|두 가지 풀이 순서|main이 실행/),
   ).toBeNull()
-  expect(rail.getByRole('button', { pressed: true }).textContent).toBe('세미나')
-  fireEvent.click(picks.getByRole('button', { name: /Pwnable/ }))
   expect(rail.getByRole('button', { pressed: true }).textContent).toBe(
-    'Pwnable',
+    '프로젝트',
   )
+  fireEvent.click(picks.getByRole('button', { name: /기초 스터디/ }))
+  expect(rail.getByRole('button', { pressed: true }).textContent).toBe('스터디')
 })
 
 test('공지 요청이 실패해도 앨범과 갤러리 이동은 유지된다', async () => {

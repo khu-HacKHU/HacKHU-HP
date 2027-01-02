@@ -168,7 +168,18 @@ export function AboutPage() {
           <div aria-live="polite" aria-atomic="true" id="story">
             <div className={s.story} key={active}>
               <h3>{activity.heading}</h3>
-              <p>{activity.body}</p>
+              <div>
+                <p>{activity.body}</p>
+                {activity.repo && (
+                  <a
+                    href={activity.repo}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    GitHub에서 코드 보기 <span aria-hidden="true">↗</span>
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         </section>

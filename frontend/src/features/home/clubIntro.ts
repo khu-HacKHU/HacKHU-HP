@@ -8,21 +8,24 @@ export const intro = {
   ],
 }
 
+export const siteRepo = 'https://github.com/khu-HacKHU/HacKHU-HP'
+
 export const activities = [
   {
-    title: '포너블 스터디',
+    title: '기초 스터디',
     heading: '보안의 기초부터',
-    body: '포너블은 프로그램의 취약점을 다루는 분야입니다. 스터디에서는 보안의 기초부터 함께 공부합니다.',
+    body: '시스템 해킹·리버싱과 웹 해킹을 기초부터 함께 공부합니다.',
   },
   {
     title: '팀 프로젝트',
-    heading: 'CTF 문제 출제',
-    body: '팀을 꾸려 보안 대회인 CTF에 출제할 문제를 만듭니다.',
+    heading: '학기마다 하나의 결과물',
+    body: '학기 단위로 팀을 꾸려 결과물을 만듭니다. 이 홈페이지도 부원들이 직접 만들었습니다.',
+    repo: siteRepo,
   },
   {
     title: '대학 연합 CTF',
-    heading: '다른 대학 동아리와의 교류전',
-    body: '여러 대학의 동아리가 보안 문제를 풀며 실력을 겨루는 대회입니다.',
+    heading: '다섯 대학이 함께 여는 대회',
+    body: '5개 대학 보안 동아리가 함께 HAWSH CTF를 준비하고 있습니다.',
   },
 ]
 
@@ -30,7 +33,7 @@ export const join = {
   beginner: {
     question: '보안 공부가 처음이어도 괜찮나요?',
     answer:
-      '네. 경희대학교 학생이라면 전공, 학년, 보안 경험에 관계없이 참여할 수 있습니다. 포너블 스터디에서 보안의 기초부터 함께 공부합니다.',
+      '네. 경희대학교 학생이라면 전공, 학년, 보안 경험에 관계없이 참여할 수 있습니다. 기초 스터디에서 보안의 기초부터 함께 공부합니다.',
   },
   signup: {
     question: '홈페이지에 가입하면 동아리원이 되나요?',

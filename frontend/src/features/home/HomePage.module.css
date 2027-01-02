@@ -190,11 +190,11 @@
 .study {
   --tone: var(--study);
 }
+.team {
+  --tone: var(--seminar);
+}
 .ctf {
   --tone: var(--ctf);
-}
-.seminar {
-  --tone: var(--seminar);
 }
 .rail button,
 .picks button {

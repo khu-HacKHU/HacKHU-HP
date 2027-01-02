@@ -12,8 +12,8 @@ export function createNetwork(
   let blocked = false
   const tracks = [
     { x: 0, y: 0, line: 6, knot: 120, color: '#d3aaff', bend: -25, tilt: -9 },
-    { x: 0, y: 0, line: 25, knot: 66, color: '#80e7ff', bend: 28, tilt: -20 },
-    { x: 0, y: 0, line: 15, knot: 86, color: '#ff98d7', bend: 10, tilt: -29 },
+    { x: 0, y: 0, line: 25, knot: 66, color: '#ff98d7', bend: 28, tilt: -20 },
+    { x: 0, y: 0, line: 15, knot: 86, color: '#80e7ff', bend: 10, tilt: -29 },
   ]
   let active = 0
   const intensity = [1, 0, 0]
